@@ -1,0 +1,169 @@
+import { getPreferenceValues } from "@vicinae/api";
+
+interface Preferences {
+  server: string;
+  token: string;
+}
+
+export interface Due {
+  date: string;
+  time?: string;
+  tz?: string;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  description?: string;
+  project_id?: string | null;
+  parent_id?: string | null;
+  priority?: number;
+  due?: Due | null;
+  deadline?: string | null;
+  recurrence?: string | null;
+  labels?: string[];
+  completed_at?: number | null;
+  deleted_at?: number | null;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  color?: string;
+  archived?: boolean;
+  deleted_at?: number | null;
+  position?: number;
+}
+
+export interface Chip {
+  kind: string;
+  text: string;
+  start: number;
+  end: number;
+}
+
+export interface ParseResult {
+  title: string;
+  fields: Record<string, unknown>;
+  chips: Chip[];
+  unmatched: string[];
+}
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export function serverUrl(): string {
+  return getPreferenceValues<Preferences>().server.trim().replace(/\/+$/, "");
+}
+
+async function request<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
+  const { token } = getPreferenceValues<Preferences>();
+  const res = await fetch(`${serverUrl()}/api/v1${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token.trim()}`,
+      Accept: "application/json",
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...headers,
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    let message = `${res.status} ${res.statusText}`;
+    try {
+      const err = (await res.json()) as { error?: { code?: string; message?: string } };
+      if (err.error?.message) message = err.error.message;
+      else if (err.error?.code) message = err.error.code;
+    } catch {
+      // body was not JSON
+    }
+    if (res.status === 401) message = "Token rejected: check the API Token preference";
+    if (res.status === 403) message = `Not allowed (${message}): the token needs full scope`;
+    throw new ApiError(res.status, message);
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+/** Local calendar date and wall-clock time, as the quick-add parser expects them. */
+export function localNow(d = new Date()): { today: string; now: string } {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    today: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    now: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+  };
+}
+
+export async function listOpenTasks(): Promise<Task[]> {
+  const { tasks } = await request<{ tasks: Task[] }>("GET", "/tasks");
+  return tasks.filter((t) => !t.completed_at && !t.deleted_at);
+}
+
+export async function listProjects(): Promise<Project[]> {
+  const { projects } = await request<{ projects: Project[] }>("GET", "/projects");
+  return projects
+    .filter((p) => !p.archived && !p.deleted_at)
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+}
+
+export function completeTask(id: string): Promise<Task> {
+  return request<Task>("PATCH", `/tasks/${encodeURIComponent(id)}`, { completed_at: Date.now() });
+}
+
+export function parseQuickAdd(line: string): Promise<ParseResult> {
+  const { today, now } = localNow();
+  return request<ParseResult>("POST", "/quick-add/parse", { line, today, now });
+}
+
+// Fields from the parser that POST /tasks takes as they are.
+const PASSTHROUGH = [
+  "due",
+  "deadline",
+  "start",
+  "evening",
+  "day_part",
+  "energy",
+  "project_id",
+  "priority",
+  "estimate_minutes",
+  "recurrence",
+];
+
+export interface QuickAddOutcome {
+  task: Task;
+  skipped: string[];
+}
+
+/** Parse a quick-add line on the server and create the task it describes. */
+export async function quickAdd(line: string, parsed?: ParseResult): Promise<QuickAddOutcome> {
+  parsed ??= await parseQuickAdd(line);
+  const f = parsed.fields ?? {};
+  const body: Record<string, unknown> = { title: parsed.title || line };
+  for (const key of PASSTHROUGH) if (f[key] !== undefined) body[key] = f[key];
+
+  const skipped: string[] = [];
+  const labels = (f.labels as { id?: string; name: string }[] | undefined) ?? [];
+  const labelIds = labels.filter((l) => l.id).map((l) => l.id as string);
+  if (labelIds.length) body.labels = labelIds;
+  for (const l of labels) if (!l.id) skipped.push(`new label @${l.name}`);
+  if (Array.isArray(f.reminders) && f.reminders.length) skipped.push("reminder");
+  if (f.spent_minutes) skipped.push("time spent");
+
+  const task = await request<Task>("POST", "/tasks", body, { "Idempotency-Key": crypto.randomUUID() });
+
+  const links = (f.links as string[] | undefined) ?? [];
+  for (const url of links) {
+    try {
+      await request("POST", `/tasks/${encodeURIComponent(task.id)}/attachments`, { url });
+    } catch {
+      skipped.push(`link ${url}`);
+    }
+  }
+  return { task, skipped };
+}

@@ -1,0 +1,66 @@
+{
+  "$schema": "https://raw.githubusercontent.com/vicinaehq/vicinae/refs/heads/main/extra/schemas/extension.json",
+  "name": "opentodo",
+  "title": "OpenTodo",
+  "description": "Add, browse and complete tasks on your self-hosted OpenTodo server",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "author": "raybb",
+  "contributors": [],
+  "pastContributors": [],
+  "icon": "extension-icon.png",
+  "commands": [
+    {
+      "name": "quick-add",
+      "title": "Quick Add Task",
+      "subtitle": "OpenTodo",
+      "description": "Add a task with OpenTodo's quick-add syntax and see the date, project and labels it understood before saving",
+      "mode": "view"
+    },
+    {
+      "name": "my-tasks",
+      "title": "My Tasks",
+      "subtitle": "OpenTodo",
+      "description": "Search open tasks, grouped by due date, and complete them",
+      "mode": "view"
+    },
+    {
+      "name": "projects",
+      "title": "Show Projects",
+      "subtitle": "OpenTodo",
+      "description": "Browse projects and their open tasks",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "server",
+      "title": "Server URL",
+      "description": "Address of your OpenTodo server, e.g. https://todo.example.com",
+      "type": "textfield",
+      "required": true,
+      "placeholder": "https://todo.example.com"
+    },
+    {
+      "name": "token",
+      "title": "API Token",
+      "description": "A full-scope token from Settings → Integrations → API tokens",
+      "type": "password",
+      "required": true
+    }
+  ],
+  "scripts": {
+    "build": "vici build",
+    "dev": "vici develop",
+    "lint": "vici lint"
+  },
+  "dependencies": {
+    "@vicinae/api": "^0.31.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.9.2"
+  }
+}
