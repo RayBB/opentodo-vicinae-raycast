@@ -1,5 +1,7 @@
 # OpenTodo for Vicinae
 
+Unofficial: not made by or affiliated with the OpenTodo project.
+
 A [Vicinae](https://vicinae.com) extension for [OpenTodo](https://github.com/OpenTodoApp/OpenTodo), the self-hosted task manager. Add tasks in plain language, browse what's due and complete tasks without leaving the launcher.
 
 ## Commands
@@ -49,7 +51,7 @@ Change them later in Vicinae's settings under Extensions → OpenTodo.
 
 ```bash
 git clone <this repository>
-cd vicinae-opentodo
+cd opentodo-vicinae-raycast
 npm install
 npm run build
 ```
