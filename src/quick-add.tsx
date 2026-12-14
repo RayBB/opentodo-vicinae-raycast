@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, List, Toast, showHUD, showToast } from "@vicinae/api";
+import { Action, ActionPanel, Color, Icon, List, Toast, showHUD, showToast } from "./ui";
 import { useEffect, useRef, useState } from "react";
 import { Chip, ParseResult, parseQuickAdd, quickAdd } from "./api";
 
@@ -128,7 +128,9 @@ export default function Command() {
                 <List.Item
                   key={`${c.kind}-${i}`}
                   title={c.text}
-                  subtitle={c.kind === "unmatched" ? "not a project, stays in the title" : KIND[c.kind]?.label ?? c.kind}
+                  subtitle={
+                    c.kind === "unmatched" ? "not a project, stays in the title" : (KIND[c.kind]?.label ?? c.kind)
+                  }
                   icon={{ source: KIND[c.kind]?.icon ?? Icon.Info, tintColor: chipColor(c, current as ParseResult) }}
                   actions={actions}
                 />

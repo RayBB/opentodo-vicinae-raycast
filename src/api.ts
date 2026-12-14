@@ -1,4 +1,4 @@
-import { getPreferenceValues } from "@vicinae/api";
+import { getPreferenceValues } from "./ui";
 
 interface Preferences {
   server: string;
@@ -62,7 +62,12 @@ export function serverUrl(): string {
   return getPreferenceValues<Preferences>().server.trim().replace(/\/+$/, "");
 }
 
-async function request<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<T> {
   const { token } = getPreferenceValues<Preferences>();
   const res = await fetch(`${serverUrl()}/api/v1${path}`, {
     method,
@@ -107,13 +112,15 @@ export async function listOpenTasks(): Promise<Task[]> {
 
 export async function listProjects(): Promise<Project[]> {
   const { projects } = await request<{ projects: Project[] }>("GET", "/projects");
-  return projects
-    .filter((p) => !p.archived && !p.deleted_at)
-    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  return projects.filter((p) => !p.archived && !p.deleted_at).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
 }
 
 export function completeTask(id: string): Promise<Task> {
   return request<Task>("PATCH", `/tasks/${encodeURIComponent(id)}`, { completed_at: Date.now() });
+}
+
+export function reopenTask(id: string): Promise<Task> {
+  return request<Task>("PATCH", `/tasks/${encodeURIComponent(id)}`, { completed_at: null });
 }
 
 export function parseQuickAdd(line: string): Promise<ParseResult> {

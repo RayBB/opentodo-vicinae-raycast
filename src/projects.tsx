@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, List, Toast, showToast } from "@vicinae/api";
+import { Action, ActionPanel, Icon, List, Toast, showToast } from "./ui";
 import { useEffect, useState } from "react";
 import { Project, Task, listOpenTasks, listProjects } from "./api";
 import { TaskList } from "./task-list";

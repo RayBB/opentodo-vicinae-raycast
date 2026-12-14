@@ -1,8 +1,8 @@
-# OpenTodo for Vicinae
+# OpenTodo for Vicinae and Raycast
 
 Unofficial: not made by or affiliated with the OpenTodo project.
 
-A [Vicinae](https://vicinae.com) extension for [OpenTodo](https://github.com/OpenTodoApp/OpenTodo), the self-hosted task manager. Add tasks in plain language, browse what's due and complete tasks without leaving the launcher.
+A [Vicinae](https://vicinae.com) and [Raycast](https://www.raycast.com) extension for [OpenTodo](https://github.com/OpenTodoApp/OpenTodo), the self-hosted task manager. Add tasks in plain language, browse what's due and complete tasks without leaving the launcher.
 
 ## Commands
 
@@ -34,29 +34,48 @@ A `#name` that matches none of your projects stays in the title. Labels that don
 
 ## Requirements
 
-- Vicinae
+- Vicinae or Raycast
 - An OpenTodo server, version 1.7.0 or newer (developed against 1.20.0)
 - An OpenTodo API token with **full** access: in OpenTodo open **Settings → Integrations → API tokens → New token**. A read-only token can list tasks but can't add or complete them.
 
 ## Setup
 
-The first time you run a command, Vicinae asks for:
+The first time you run a command, the launcher asks for:
 
 - **Server URL**: the address of your OpenTodo server, e.g. `https://todo.example.com`
 - **API Token**: the token from above
 
-Change them later in Vicinae's settings under Extensions → OpenTodo.
+Change them later in the launcher's settings under Extensions → OpenTodo.
 
 ## Install from source
 
+For Vicinae, from this folder:
+
 ```bash
-git clone <this repository>
-cd opentodo-vicinae-raycast
 npm install
-npm run build
+npm run build      # installs into Vicinae; `npm run dev` while working on it
 ```
 
-`npm run build` installs the extension into Vicinae. Use `npm run dev` while working on it.
+For Raycast:
+
+```bash
+npm install
+npm run export:raycast
+cd build/raycast
+npm install
+npm run dev        # opens it in Raycast
+```
+
+## Project layout
+
+The code in `src/` is shared by both launchers. It imports the launcher API only through `src/ui.ts`, which re-exports `@vicinae/api`; the Raycast export swaps in `targets/raycast/ui.ts`, which re-exports `@raycast/api`. The only behaviour difference is the Undo button after completing a task, which Raycast supports and Vicinae doesn't.
+
+| Path | What it is |
+|---|---|
+| `src/` | Commands and the OpenTodo API client, shared |
+| `package.json` | Vicinae manifest, and the source of the command and preference list for both |
+| `targets/raycast/` | What Raycast needs differently: manifest overrides, `ui.ts`, CHANGELOG, ESLint config, lockfile |
+| `scripts/export.mjs` | Writes `build/vicinae/` or `build/raycast/`, a self-contained folder ready to submit to that store |
 
 ## How it works
 

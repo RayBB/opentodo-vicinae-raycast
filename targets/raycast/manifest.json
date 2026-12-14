@@ -1,0 +1,24 @@
+{
+  "$comment": "Merged over the root package.json by scripts/export.mjs. Commands and preferences come from the root; only what Raycast needs differently lives here.",
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "author": "raybb",
+  "platforms": ["macOS"],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^1.100.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.9.2"
+  }
+}

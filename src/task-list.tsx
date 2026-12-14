@@ -1,6 +1,16 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List, Toast, open, showToast } from "@vicinae/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List, Toast, open, showToast, toastActions } from "./ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Project, Task, completeTask, listOpenTasks, listProjects, localNow, quickAdd, serverUrl } from "./api";
+import {
+  Project,
+  Task,
+  completeTask,
+  listOpenTasks,
+  listProjects,
+  localNow,
+  quickAdd,
+  reopenTask,
+  serverUrl,
+} from "./api";
 
 const PRIORITY_COLOR: Record<number, Color> = { 1: Color.Red, 2: Color.Orange, 3: Color.Blue };
 
@@ -69,11 +79,24 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
         setTasks((ts) => ts.filter((t) => t.id !== task.id));
       }
       await toast.hide();
-      await showToast({
+      const done: Toast.Options = {
         style: Toast.Style.Success,
         title: `Completed “${task.title}”`,
         message: !after.completed_at && after.due?.date ? `Next: ${after.due.date}` : undefined,
-      });
+      };
+      // A finished one-off task can be reopened; a repeating one has already moved on.
+      if (toastActions && after.completed_at) {
+        Object.assign(done, {
+          primaryAction: {
+            title: "Undo",
+            onAction: async () => {
+              await reopenTask(task.id);
+              await load();
+            },
+          },
+        });
+      }
+      await showToast(done);
     } catch (e) {
       toast.style = Toast.Style.Failure;
       toast.title = "Could not complete task";
@@ -101,21 +124,21 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
 
   const addAction = (
     <Action
-      title={search.trim() ? `Add “${search.trim()}”` : "Add Task (type it in the search bar)"}
+      title={search.trim() ? `Add “${search.trim()}”` : "Add Task (Type It in the Search Bar)"}
       icon={Icon.Plus}
-      shortcut={{ modifiers: ["cmd"], key: "n" }}
+      shortcut={Keyboard.Shortcut.Common.New}
       onAction={addFromSearch}
     />
   );
   const commonActions = (
     <>
+      <Action title="Refresh" icon={Icon.ArrowClockwise} shortcut={Keyboard.Shortcut.Common.Refresh} onAction={load} />
       <Action
-        title="Refresh"
-        icon={Icon.ArrowClockwise}
-        shortcut={{ modifiers: ["cmd"], key: "r" }}
-        onAction={load}
+        title="Open OpenTodo"
+        icon={Icon.Globe}
+        shortcut={Keyboard.Shortcut.Common.Open}
+        onAction={() => open(serverUrl())}
       />
-      <Action title="Open OpenTodo" icon={Icon.Globe} shortcut={{ modifiers: ["cmd"], key: "o" }} onAction={() => open(serverUrl())} />
     </>
   );
 
