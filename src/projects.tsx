@@ -1,6 +1,6 @@
-import { Action, ActionPanel, Icon, List, Toast, showToast } from "./ui";
+import { Action, ActionPanel, Icon, Keyboard, List, Toast, open, showToast } from "./ui";
 import { useEffect, useState } from "react";
-import { Project, Task, listOpenTasks, listProjects } from "./api";
+import { Project, Task, listOpenTasks, listProjects, projectUrl, serverUrl } from "./api";
 import { TaskList } from "./task-list";
 
 export default function Command() {
@@ -32,23 +32,42 @@ export default function Command() {
 
   return (
     <List isLoading={loading} searchBarPlaceholder="Search projects">
-      {rows.map((p) => (
-        <List.Item
-          key={p.id ?? "inbox"}
-          title={p.name}
-          icon={p.id ? { source: Icon.Folder, tintColor: p.color } : Icon.Tray}
-          accessories={[{ text: `${count(p.id)} open` }]}
-          actions={
-            <ActionPanel>
-              <Action.Push
-                title="Show Tasks"
-                icon={Icon.BulletPoints}
-                target={<TaskList projectId={p.id ?? "inbox"} projectName={p.name} />}
-              />
-            </ActionPanel>
-          }
-        />
-      ))}
+      {rows.map((p) => {
+        const id = p.id;
+        return (
+          <List.Item
+            key={p.id ?? "inbox"}
+            title={p.name}
+            icon={p.id ? { source: Icon.Folder, tintColor: p.color } : Icon.Tray}
+            accessories={[{ text: `${count(p.id)} open` }]}
+            actions={
+              <ActionPanel>
+                <Action.Push
+                  title="Show Tasks"
+                  icon={Icon.BulletPoints}
+                  target={<TaskList projectId={p.id ?? "inbox"} projectName={p.name} />}
+                />
+                {id ? (
+                  <Action
+                    title="Open Project in OpenTodo"
+                    icon={Icon.Globe}
+                    shortcut={Keyboard.Shortcut.Common.Open}
+                    onAction={() => open(projectUrl(id))}
+                  />
+                ) : (
+                  // The Inbox has no page of its own; the home page lists it.
+                  <Action
+                    title="Open OpenTodo"
+                    icon={Icon.Globe}
+                    shortcut={Keyboard.Shortcut.Common.Open}
+                    onAction={() => open(serverUrl())}
+                  />
+                )}
+              </ActionPanel>
+            }
+          />
+        );
+      })}
     </List>
   );
 }

@@ -62,6 +62,16 @@ export function serverUrl(): string {
   return getPreferenceValues<Preferences>().server.trim().replace(/\/+$/, "");
 }
 
+/** A task's page in the web app: OpenTodo serves it at /task/<id>. */
+export function taskUrl(id: string): string {
+  return `${serverUrl()}/task/${id}`;
+}
+
+/** A project's page in the web app: OpenTodo serves it at /project/<id>. */
+export function projectUrl(id: string): string {
+  return `${serverUrl()}/project/${id}`;
+}
+
 async function request<T>(
   method: string,
   path: string,

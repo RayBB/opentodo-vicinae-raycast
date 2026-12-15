@@ -10,6 +10,7 @@ import {
   quickAdd,
   reopenTask,
   serverUrl,
+  taskUrl,
 } from "./api";
 
 const PRIORITY_COLOR: Record<number, Color> = { 1: Color.Red, 2: Color.Orange, 3: Color.Blue };
@@ -130,13 +131,14 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
       onAction={addFromSearch}
     />
   );
-  const commonActions = (
+  // `homeShortcut` is for panels with no task to open, where ⌘O falls back to the home page.
+  const commonActions = (homeShortcut?: boolean) => (
     <>
       <Action title="Refresh" icon={Icon.ArrowClockwise} shortcut={Keyboard.Shortcut.Common.Refresh} onAction={load} />
       <Action
         title="Open OpenTodo"
         icon={Icon.Globe}
-        shortcut={Keyboard.Shortcut.Common.Open}
+        shortcut={homeShortcut ? Keyboard.Shortcut.Common.Open : undefined}
         onAction={() => open(serverUrl())}
       />
     </>
@@ -171,7 +173,7 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
         actions={
           <ActionPanel>
             {addAction}
-            {commonActions}
+            {commonActions(true)}
           </ActionPanel>
         }
       />
@@ -203,13 +205,19 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
                   actions={
                     <ActionPanel>
                       <Action title="Complete Task" icon={Icon.CheckCircle} onAction={() => complete(t)} />
+                      <Action
+                        title="Open Task in OpenTodo"
+                        icon={Icon.Globe}
+                        shortcut={Keyboard.Shortcut.Common.Open}
+                        onAction={() => open(taskUrl(t.id))}
+                      />
                       {addAction}
                       <Action.CopyToClipboard
                         title="Copy Title"
                         content={t.title}
                         shortcut={Keyboard.Shortcut.Common.Copy}
                       />
-                      {commonActions}
+                      {commonActions()}
                     </ActionPanel>
                   }
                 />
