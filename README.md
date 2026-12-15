@@ -6,7 +6,7 @@ A [Vicinae](https://vicinae.com) and [Raycast](https://www.raycast.com) extensio
 
 <img src="docs/public/quick-add.webp" alt="Typing a task in Quick Add while the preview picks out the date, project, label and priority" width="1250">
 
-**[Website and guide](https://raybb.github.io/opentodo-vicinae-raycast/)**, with a full demo video.
+**[Website and guide](https://rayberger.org/opentodo-vicinae-raycast/)**, with a full demo video.
 
 ## Commands
 

@@ -1,6 +1,6 @@
 import { defineConfig } from "vitepress";
 
-const site = "https://raybb.github.io/opentodo-vicinae-raycast/";
+const site = "https://rayberger.org/opentodo-vicinae-raycast/";
 const title = "OpenTodo for Vicinae and Raycast";
 const description =
   "Add OpenTodo tasks in plain language, see what's due and complete tasks from Vicinae or Raycast. An open-source launcher extension for the self-hosted task manager.";
