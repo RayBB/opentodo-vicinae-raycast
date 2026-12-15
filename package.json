@@ -58,7 +58,8 @@
     "export:vicinae": "node scripts/export.mjs vicinae",
     "export:raycast": "node scripts/export.mjs raycast",
     "format": "prettier --write src scripts tests targets/raycast/ui.ts",
-    "test:e2e": "node scripts/e2e.mjs"
+    "test:e2e": "node scripts/e2e.mjs",
+    "test:unit": "esbuild tests/dates.ts --bundle --platform=node --log-level=warning --outfile=dist/test/dates.js && node dist/test/dates.js"
   },
   "dependencies": {
     "@vicinae/api": "^0.31.0"

@@ -32,7 +32,7 @@ import {
   taskUrl,
   updateTask,
 } from "./api";
-import { TimeFormat, formatDue } from "./dates";
+import { TimeFormat, formatDue, plainFirstLine } from "./dates";
 import { EditTaskForm } from "./edit-task";
 import { readCache, updateCachedTasks, writeCache } from "./cache";
 import { CredentialEmptyView, ReadOnlyNotice, fatalProblem, useCredential } from "./credential";
@@ -482,7 +482,7 @@ export function TaskList(props: {
                 <List.Item
                   key={t.id}
                   title={t.title}
-                  subtitle={showDetails ? undefined : parent ? `↳ ${parent}` : t.description?.split("\n")[0]}
+                  subtitle={showDetails ? undefined : parent ? `↳ ${parent}` : plainFirstLine(t.description)}
                   keywords={[pname ?? "", t.description ?? "", parent ?? "", ...taskLabels.map((l) => l.name)].filter(
                     Boolean,
                   )}

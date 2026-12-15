@@ -1,6 +1,7 @@
-import { Action, ActionPanel, Form, Icon, Toast, showToast, useNavigation } from "./ui";
+import { Action, ActionPanel, Form, Icon, Toast, nativeDatePicker, showToast, useNavigation } from "./ui";
 import { useState } from "react";
 import { Label, Project, Task, TaskPatch, localNow, updateTask } from "./api";
+import { formatTypedDate, parseTypedDate } from "./dates";
 
 const INBOX = "inbox";
 
@@ -10,8 +11,44 @@ function toPickerDate(date: string | null | undefined): Date | null {
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
 }
 
-function fromPickerDate(value: unknown): string | null {
+/** The date field's value as "YYYY-MM-DD": a picked Date, or typed text. Undefined when typed text can't be read. */
+function fromDateField(value: unknown): string | null | undefined {
+  if (typeof value === "string") return parseTypedDate(value);
   return value instanceof Date && !Number.isNaN(value.getTime()) ? localNow(value).today : null;
+}
+
+const DATE_HINT = "Try 20 Dec, 2026-12-20, tomorrow or friday";
+
+/** A date field: the launcher's picker where it works, a text field where it doesn't. */
+function DateField(props: {
+  id: string;
+  title: string;
+  date: string | null | undefined;
+  error?: string;
+  onChange: () => void;
+}) {
+  if (nativeDatePicker) {
+    return (
+      <Form.DatePicker
+        id={props.id}
+        title={props.title}
+        type={Form.DatePicker.Type.Date}
+        defaultValue={toPickerDate(props.date)}
+        error={props.error}
+        onChange={props.onChange}
+      />
+    );
+  }
+  return (
+    <Form.TextField
+      id={props.id}
+      title={props.title}
+      placeholder={`Optional. ${DATE_HINT}`}
+      defaultValue={formatTypedDate(props.date)}
+      error={props.error}
+      onChange={props.onChange}
+    />
+  );
 }
 
 /** "15:00", "3pm", "3:30 pm" or "9" as "HH:MM"; undefined when it can't be read. */
@@ -32,9 +69,9 @@ function parseTime(text: string): string | undefined {
 interface Values {
   title: string;
   description: string;
-  dueDate: Date | null;
+  dueDate: Date | string | null;
   dueTime: string;
-  deadline: Date | null;
+  deadline: Date | string | null;
   project: string;
   priority: string;
   labels: string[];
@@ -53,6 +90,8 @@ export function EditTaskForm(props: {
   const [titleError, setTitleError] = useState<string | undefined>();
   const [timeError, setTimeError] = useState<string | undefined>();
   const [repeatError, setRepeatError] = useState<string | undefined>();
+  const [dueError, setDueError] = useState<string | undefined>();
+  const [deadlineError, setDeadlineError] = useState<string | undefined>();
 
   async function submit(values: Values) {
     const title = values.title.trim();
@@ -66,7 +105,16 @@ export function EditTaskForm(props: {
       setTimeError("Use a time like 15:00 or 3pm");
       return false;
     }
-    const dueDate = fromPickerDate(values.dueDate);
+    const dueDate = fromDateField(values.dueDate);
+    if (dueDate === undefined) {
+      setDueError(DATE_HINT);
+      return false;
+    }
+    const deadline = fromDateField(values.deadline);
+    if (deadline === undefined) {
+      setDeadlineError(DATE_HINT);
+      return false;
+    }
     if (time && !dueDate) {
       setTimeError("Pick a due date for the time");
       return false;
@@ -94,7 +142,6 @@ export function EditTaskForm(props: {
       if (dueDate && task.start === "someday") patch.start = null;
     }
 
-    const deadline = fromPickerDate(values.deadline);
     if (deadline !== (task.deadline ?? null)) patch.deadline = deadline;
 
     const projectId = values.project === INBOX ? null : values.project;
@@ -156,11 +203,12 @@ export function EditTaskForm(props: {
         defaultValue={task.description ?? ""}
       />
       <Form.Separator />
-      <Form.DatePicker
+      <DateField
         id="dueDate"
         title="Due Date"
-        type={Form.DatePicker.Type.Date}
-        defaultValue={toPickerDate(task.due?.date)}
+        date={task.due?.date}
+        error={dueError}
+        onChange={() => setDueError(undefined)}
       />
       <Form.TextField
         id="dueTime"
@@ -170,11 +218,12 @@ export function EditTaskForm(props: {
         error={timeError}
         onChange={() => setTimeError(undefined)}
       />
-      <Form.DatePicker
+      <DateField
         id="deadline"
         title="Deadline"
-        type={Form.DatePicker.Type.Date}
-        defaultValue={toPickerDate(task.deadline)}
+        date={task.deadline}
+        error={deadlineError}
+        onChange={() => setDeadlineError(undefined)}
       />
       <Form.TextField
         id="recurrence"
