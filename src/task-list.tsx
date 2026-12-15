@@ -1,7 +1,9 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Color,
+  Form,
   Icon,
   Keyboard,
   List,
@@ -10,6 +12,7 @@ import {
   open,
   showToast,
   toastActions,
+  confirmAlert,
 } from "./ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -19,13 +22,16 @@ import {
   completeTask,
   getTimeFormat,
   listLabels,
+  deleteTask,
   listOpenTasks,
   listProjects,
   localNow,
   quickAdd,
   reopenTask,
+  rescheduleTask,
   serverUrl,
   taskUrl,
+  updateTask,
 } from "./api";
 import { TimeFormat, formatDue } from "./dates";
 import { readCache, updateCachedTasks, writeCache } from "./cache";
@@ -36,6 +42,70 @@ const PRIORITY: Record<number, { label: string; tooltip: string; color: Color }>
   2: { label: "P2", tooltip: "Priority 2", color: Color.Orange },
   3: { label: "P3", tooltip: "Priority 3", color: Color.Blue },
 };
+
+/** Local calendar date that many days from today; 0 is today. */
+function addDays(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return localNow(d).today;
+}
+
+/** Days from today to the next Monday; a Monday counts as a full week away. */
+function daysUntilNextMonday(): number {
+  return (8 - new Date().getDay()) % 7 || 7;
+}
+
+const RESCHEDULE_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "d" };
+const PRIORITY_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "p" };
+const MOVE_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "m" };
+const DELETE_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "delete" };
+
+function EditTaskForm({ task, onSaved }: { task: Task; onSaved: (task: Task) => void }) {
+  return (
+    <Form
+      navigationTitle="Edit Task"
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm
+            title="Save"
+            icon={Icon.Check}
+            onSubmit={async (values: Form.Values) => {
+              const title = String(values.title ?? "").trim();
+              if (!title) {
+                await showToast({ style: Toast.Style.Failure, title: "The title cannot be empty" });
+                return false;
+              }
+              const toast = await showToast({ style: Toast.Style.Animated, title: "Saving…" });
+              try {
+                const description = String(values.description ?? "");
+                const after = await updateTask(task.id, {
+                  title,
+                  // Only touch the note when it changed, so notes held in the rich-text document stay as they are.
+                  ...(description !== (task.description ?? "") ? { description } : {}),
+                });
+                onSaved(after);
+                await toast.hide();
+              } catch (e) {
+                toast.style = Toast.Style.Failure;
+                toast.title = "Could not save task";
+                toast.message = e instanceof Error ? e.message : String(e);
+                return false;
+              }
+            }}
+          />
+        </ActionPanel>
+      }
+    >
+      <Form.TextField id="title" title="Title" defaultValue={task.title} autoFocus />
+      <Form.TextArea
+        id="description"
+        title="Description"
+        placeholder="Markdown is fine"
+        defaultValue={task.description ?? ""}
+      />
+    </Form>
+  );
+}
 
 const DETAILS_KEY = "showTaskDetails";
 const DETAILS_SHORTCUT: Keyboard.Shortcut = { key: "d", modifiers: ["cmd"] };
@@ -266,6 +336,61 @@ export function TaskList(props: {
     }
   }
 
+  /** Apply a PATCH to one task and fold the server's answer into the list. */
+  async function change(task: Task, apply: () => Promise<Task>, success: string) {
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Saving…" });
+    try {
+      const after = await apply();
+      changeTasks((ts) => ts.map((t) => (t.id === task.id ? after : t)));
+      await toast.hide();
+      await showToast({ style: Toast.Style.Success, title: success });
+    } catch (e) {
+      toast.style = Toast.Style.Failure;
+      toast.title = "Could not change task";
+      toast.message = e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  function reschedule(task: Task, date: string | null) {
+    return change(
+      task,
+      () => rescheduleTask(task, date),
+      date ? `Due ${formatDue({ date }, today, timeFormat)?.label ?? date}` : "Date removed",
+    );
+  }
+
+  function setPriority(task: Task, priority: number) {
+    return change(task, () => updateTask(task.id, { priority }), `Priority P${priority}`);
+  }
+
+  function moveToProject(task: Task, id: string | null) {
+    const name = id ? (projectName.get(id) ?? "project") : "Inbox";
+    return change(task, () => updateTask(task.id, { project_id: id }), `Moved to ${name}`);
+  }
+
+  async function remove(task: Task) {
+    const confirmed = await confirmAlert({
+      title: `Delete “${task.title}”?`,
+      message: "It moves to the Trash in OpenTodo, where you can restore it.",
+      icon: Icon.Trash,
+      primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
+      dismissAction: { title: "Cancel", style: Alert.ActionStyle.Cancel },
+    });
+    if (!confirmed) return;
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Deleting…" });
+    try {
+      await deleteTask(task.id);
+      changeTasks((ts) => ts.filter((t) => t.id !== task.id));
+      toast.style = Toast.Style.Success;
+      toast.title = `Deleted “${task.title}”`;
+      toast.message = "It is in the Trash";
+    } catch (e) {
+      toast.style = Toast.Style.Failure;
+      toast.title = "Could not delete task";
+      toast.message = e instanceof Error ? e.message : String(e);
+    }
+  }
+
   async function addFromSearch() {
     const line = search.trim();
     if (!line) return;
@@ -417,6 +542,54 @@ export function TaskList(props: {
                       {(subtasks.get(t.id)?.length ?? 0) > 0 ? (
                         <Action.Push title="Show Subtasks" icon={Icon.Tree} target={<TaskList subtasksOf={t} />} />
                       ) : null}
+                      {/* Vicinae's Action.PickDate renders nothing, so there is no free date picker here. */}
+                      <ActionPanel.Submenu title="Reschedule" icon={Icon.Calendar} shortcut={RESCHEDULE_SHORTCUT}>
+                        <Action title="Today" onAction={() => reschedule(t, addDays(0))} />
+                        <Action title="Tomorrow" onAction={() => reschedule(t, addDays(1))} />
+                        <Action
+                          title="Next Week (Monday)"
+                          onAction={() => reschedule(t, addDays(daysUntilNextMonday()))}
+                        />
+                        {t.due?.date ? (
+                          <Action title="Remove Date" icon={Icon.XMarkCircle} onAction={() => reschedule(t, null)} />
+                        ) : null}
+                      </ActionPanel.Submenu>
+                      <ActionPanel.Submenu title="Set Priority" icon={Icon.Flag} shortcut={PRIORITY_SHORTCUT}>
+                        {[1, 2, 3, 4].map((p) => (
+                          <Action
+                            key={p}
+                            title={`P${p}${(t.priority ?? 4) === p ? " (current)" : ""}`}
+                            icon={{ source: Icon.Flag, tintColor: PRIORITY[p]?.color ?? Color.SecondaryText }}
+                            onAction={() => setPriority(t, p)}
+                          />
+                        ))}
+                      </ActionPanel.Submenu>
+                      <ActionPanel.Submenu title="Move to Project" icon={Icon.Folder} shortcut={MOVE_SHORTCUT}>
+                        <Action
+                          title={`Inbox${!t.project_id ? " (current)" : ""}`}
+                          icon={Icon.Tray}
+                          onAction={() => moveToProject(t, null)}
+                        />
+                        {projects.map((p) => (
+                          <Action
+                            key={p.id}
+                            title={`${p.name}${t.project_id === p.id ? " (current)" : ""}`}
+                            icon={{ source: Icon.Folder, tintColor: p.color }}
+                            onAction={() => moveToProject(t, p.id)}
+                          />
+                        ))}
+                      </ActionPanel.Submenu>
+                      <Action.Push
+                        title="Edit Title and Notes"
+                        icon={Icon.Pencil}
+                        shortcut={Keyboard.Shortcut.Common.Edit}
+                        target={
+                          <EditTaskForm
+                            task={t}
+                            onSaved={(after) => changeTasks((ts) => ts.map((x) => (x.id === after.id ? after : x)))}
+                          />
+                        }
+                      />
                       {addAction}
                       <Action.CopyToClipboard
                         title="Copy Title"
@@ -424,6 +597,13 @@ export function TaskList(props: {
                         shortcut={Keyboard.Shortcut.Common.Copy}
                       />
                       {commonActions()}
+                      <Action
+                        title="Delete Task"
+                        icon={Icon.Trash}
+                        style={Action.Style.Destructive}
+                        shortcut={DELETE_SHORTCUT}
+                        onAction={() => remove(t)}
+                      />
                     </ActionPanel>
                   }
                 />
