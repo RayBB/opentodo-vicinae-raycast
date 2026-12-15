@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, List, Toast, showHUD, showToast } from "./ui";
+import { Action, ActionPanel, Color, Icon, LaunchProps, List, Toast, showHUD, showToast } from "./ui";
 import { useEffect, useRef, useState } from "react";
 import { Chip, ParseResult, parseQuickAdd, quickAdd } from "./api";
 import { CredentialEmptyView, ReadOnlyNotice, fatalProblem, useCredential } from "./credential";
@@ -28,8 +28,10 @@ function chipColor(chip: Chip, parsed: ParseResult): Color | undefined {
   return undefined;
 }
 
-export default function Command() {
-  const [text, setText] = useState("");
+export default function Command(props: LaunchProps) {
+  // Launched as a fallback command from the root search, the typed text arrives
+  // as fallback text. Start with it so the preview shows right away.
+  const [text, setText] = useState(props.fallbackText ?? "");
   const [parsed, setParsed] = useState<{ line: string; result: ParseResult } | null>(null);
   const [parsing, setParsing] = useState(false);
   const [error, setError] = useState<string | null>(null);

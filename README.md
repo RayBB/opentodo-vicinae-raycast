@@ -16,6 +16,8 @@ Shortcuts in My Tasks: `⌘N` adds the search text as a new task, `⌘R` refresh
 
 On a task: `⌘⇧D` reschedules, `⌘⇧P` sets the priority, `⌘⇧M` moves it to a project, `⌘E` edits the title and notes, `⌘⇧⌫` deletes it (it goes to the Trash in OpenTodo).
 
+You can also add a task straight from the launcher's main search: set **Quick Add Task** as a fallback command (Vicinae: run **Manage Fallback Commands**; Raycast: Settings → Extensions → Fallback Commands, or the action panel's **Add to Fallbacks**). When a search has no results, the command opens with the text you typed already filled in.
+
 ## Quick-add syntax
 
 Your OpenTodo server reads the line, so it follows the same rules as the app, in your account's language:
