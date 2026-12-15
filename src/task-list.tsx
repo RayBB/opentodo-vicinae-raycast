@@ -109,7 +109,40 @@ function TaskDetail(props: {
   );
 }
 
-export function TaskList(props: { projectId?: string; projectName?: string }) {
+/** Put each subtask right after its parent when both are in the same section, at any depth. */
+function nestByParent(items: Task[]): Task[] {
+  const ids = new Set(items.map((t) => t.id));
+  const children = new Map<string, Task[]>();
+  const roots: Task[] = [];
+  for (const t of items) {
+    if (t.parent_id && ids.has(t.parent_id)) {
+      const siblings = children.get(t.parent_id) ?? [];
+      siblings.push(t);
+      children.set(t.parent_id, siblings);
+    } else {
+      roots.push(t);
+    }
+  }
+  const ordered: Task[] = [];
+  const seen = new Set<string>();
+  const visit = (t: Task) => {
+    if (seen.has(t.id)) return;
+    seen.add(t.id);
+    ordered.push(t);
+    for (const child of children.get(t.id) ?? []) visit(child);
+  };
+  for (const t of roots) visit(t);
+  // The server refuses parent cycles, but never drop a row if one slips through.
+  for (const t of items) visit(t);
+  return ordered;
+}
+
+export function TaskList(props: {
+  projectId?: string;
+  projectName?: string;
+  /** Show only the open subtasks of this task, instead of every open task. */
+  subtasksOf?: Task;
+}) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [timeFormat, setTimeFormat] = useState<TimeFormat>("system");
@@ -156,17 +189,32 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
 
   const projectName = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects]);
   const labelById = useMemo(() => new Map(labels.map((l) => [l.id, l])), [labels]);
+  const taskTitles = useMemo(() => new Map(tasks.map((t) => [t.id, t.title])), [tasks]);
+  const subtasks = useMemo(() => {
+    const byParent = new Map<string, Task[]>();
+    for (const t of tasks) {
+      if (!t.parent_id) continue;
+      const siblings = byParent.get(t.parent_id) ?? [];
+      siblings.push(t);
+      byParent.set(t.parent_id, siblings);
+    }
+    return byParent;
+  }, [tasks]);
   const { today } = localNow();
 
   const visible = tasks
-    .filter((t) => filter === "all" || (filter === "inbox" ? !t.project_id : t.project_id === filter))
+    .filter((t) =>
+      props.subtasksOf
+        ? t.parent_id === props.subtasksOf.id
+        : filter === "all" || (filter === "inbox" ? !t.project_id : t.project_id === filter),
+    )
     .sort(compareTasks);
 
   const groups: [string, Task[]][] = [
-    ["Overdue", visible.filter((t) => t.due?.date && t.due.date < today)],
-    ["Today", visible.filter((t) => t.due?.date === today)],
-    ["Upcoming", visible.filter((t) => t.due?.date && t.due.date > today)],
-    ["No date", visible.filter((t) => !t.due?.date)],
+    ["Overdue", nestByParent(visible.filter((t) => t.due?.date && t.due.date < today))],
+    ["Today", nestByParent(visible.filter((t) => t.due?.date === today))],
+    ["Upcoming", nestByParent(visible.filter((t) => t.due?.date && t.due.date > today))],
+    ["No date", nestByParent(visible.filter((t) => !t.due?.date))],
   ];
 
   async function complete(task: Task) {
@@ -226,7 +274,7 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
     }
   }
 
-  const addAction = (
+  const addAction = props.subtasksOf ? null : (
     <Action
       title={search.trim() ? `Add “${search.trim()}”` : "Add Task (Type It in the Search Bar)"}
       icon={Icon.Plus}
@@ -259,13 +307,13 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
     <List
       isLoading={loading}
       isShowingDetail={showDetails}
-      navigationTitle={props.projectName ?? "My Tasks"}
-      searchBarPlaceholder="Search tasks, or type a new one and press ⌘N"
+      navigationTitle={props.projectName ?? (props.subtasksOf ? `Subtasks of “${props.subtasksOf.title}”` : "My Tasks")}
+      searchBarPlaceholder={props.subtasksOf ? "Search subtasks" : "Search tasks, or type a new one and press ⌘N"}
       searchText={search}
       onSearchTextChange={setSearch}
       filtering
       searchBarAccessory={
-        props.projectId ? undefined : (
+        props.projectId || props.subtasksOf ? undefined : (
           <List.Dropdown tooltip="Project" value={filter} onChange={setFilter}>
             <List.Dropdown.Item title="All tasks" value="all" icon={Icon.BulletPoints} />
             <List.Dropdown.Item title="Inbox" value="inbox" icon={Icon.Tray} />
@@ -279,8 +327,8 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
       }
     >
       <List.EmptyView
-        title={search.trim() ? "No matching tasks" : "No open tasks"}
-        description={search.trim() ? "Press ⌘N to add it as a new task" : undefined}
+        title={search.trim() ? "No matching tasks" : props.subtasksOf ? "No open subtasks" : "No open tasks"}
+        description={search.trim() && !props.subtasksOf ? "Press ⌘N to add it as a new task" : undefined}
         icon={Icon.CheckCircle}
         actions={
           <ActionPanel>
@@ -294,6 +342,7 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
           <List.Section key={title} title={title} subtitle={String(items.length)}>
             {items.map((t) => {
               const pname = t.project_id ? projectName.get(t.project_id) : "Inbox";
+              const parent = !props.subtasksOf && t.parent_id ? taskTitles.get(t.parent_id) : undefined;
               const due = formatDue(t.due, today, timeFormat);
               const deadline = t.deadline ? formatDue({ date: t.deadline }, today, timeFormat) : undefined;
               const priority = PRIORITY[t.priority ?? 4];
@@ -304,7 +353,7 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
               if (priority)
                 accessories.push({ tag: { value: priority.label, color: priority.color }, tooltip: priority.tooltip });
               if (t.recurrence) accessories.push({ icon: Icon.Repeat, tooltip: t.recurrence });
-              if (pname && !props.projectId) accessories.push({ tag: pname });
+              if (pname && !props.projectId && !props.subtasksOf) accessories.push({ tag: pname });
               if (due)
                 accessories.push({
                   text: { value: due.label, color: title === "Overdue" ? Color.Red : undefined },
@@ -325,8 +374,10 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
                 <List.Item
                   key={t.id}
                   title={t.title}
-                  subtitle={showDetails ? undefined : t.description?.split("\n")[0]}
-                  keywords={[pname ?? "", t.description ?? "", ...taskLabels.map((l) => l.name)].filter(Boolean)}
+                  subtitle={showDetails ? undefined : parent ? `↳ ${parent}` : t.description?.split("\n")[0]}
+                  keywords={[pname ?? "", t.description ?? "", parent ?? "", ...taskLabels.map((l) => l.name)].filter(
+                    Boolean,
+                  )}
                   icon={{
                     source: Icon.Circle,
                     tintColor: priority?.color ?? Color.SecondaryText,
@@ -353,6 +404,9 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
                         onAction={() => open(taskUrl(t.id))}
                       />
                       {detailsAction}
+                      {(subtasks.get(t.id)?.length ?? 0) > 0 ? (
+                        <Action.Push title="Show Subtasks" icon={Icon.Tree} target={<TaskList subtasksOf={t} />} />
+                      ) : null}
                       {addAction}
                       <Action.CopyToClipboard
                         title="Copy Title"
