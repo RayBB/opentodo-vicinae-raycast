@@ -1,4 +1,5 @@
 import { getPreferenceValues } from "./ui";
+import { TimeFormat, toTimeFormat } from "./dates";
 
 interface Preferences {
   server: string;
@@ -103,6 +104,16 @@ export function localNow(d = new Date()): { today: string; now: string } {
     today: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
     now: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
   };
+}
+
+/** The account's time format, from GET /me; the system locale when it cannot be read. */
+export async function getTimeFormat(): Promise<TimeFormat> {
+  try {
+    const me = await request<{ time_format?: string }>("GET", "/me");
+    return toTimeFormat(me.time_format);
+  } catch {
+    return "system";
+  }
 }
 
 export async function listOpenTasks(): Promise<Task[]> {
