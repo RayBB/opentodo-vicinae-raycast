@@ -4,6 +4,10 @@ Unofficial: not made by or affiliated with the OpenTodo project.
 
 A [Vicinae](https://vicinae.com) and [Raycast](https://www.raycast.com) extension for [OpenTodo](https://github.com/OpenTodoApp/OpenTodo), the self-hosted task manager. Add tasks in plain language, browse what's due and complete tasks without leaving the launcher.
 
+<img src="docs/public/quick-add.webp" alt="Typing a task in Quick Add while the preview picks out the date, project, label and priority" width="1250">
+
+**[Website and guide](https://raybb.github.io/opentodo-vicinae-raycast/)**, with a full demo video.
+
 ## Commands
 
 | Command | What it does |
@@ -36,7 +40,7 @@ Pay rent deadline jan 1
 - `#project`, `@label`, `p1` to `p4` for priority, `+30m` for an estimate
 - put text in double quotes to keep it out of the parser: `"Meet at 5" notes`
 
-A `#name` that matches none of your projects stays in the title. Labels that don't exist yet, reminders and time spent are not set by the extension; the confirmation says so when a line contains them.
+A `#name` that matches none of your projects stays in the title. Labels that don't exist yet are created. Reminders and time spent are not set by the extension; the confirmation says so when a line contains them.
 
 ## Requirements
 
@@ -74,7 +78,7 @@ npm run dev        # opens it in Raycast
 
 ## Project layout
 
-The code in `src/` is shared by both launchers. It imports the launcher API only through `src/ui.ts`, which re-exports `@vicinae/api`; the Raycast export swaps in `targets/raycast/ui.ts`, which re-exports `@raycast/api`. The only behaviour difference is the Undo button after completing a task, which Raycast supports and Vicinae doesn't.
+The code in `src/` is shared by both launchers. It imports the launcher API only through `src/ui.ts`, which re-exports `@vicinae/api`; the Raycast export swaps in `targets/raycast/ui.ts`, which re-exports `@raycast/api`. The behaviour differences are the Undo button after completing a task, which Raycast supports and Vicinae doesn't, and the edit form's dates, which you type in Vicinae (its date picker doesn't work on macOS) and pick in Raycast.
 
 | Path | What it is |
 |---|---|
@@ -82,6 +86,7 @@ The code in `src/` is shared by both launchers. It imports the launcher API only
 | `package.json` | Vicinae manifest, and the source of the command and preference list for both |
 | `targets/raycast/` | What Raycast needs differently: manifest overrides, `ui.ts`, CHANGELOG, ESLint config, lockfile |
 | `scripts/export.mjs` | Writes `build/vicinae/` or `build/raycast/`, a self-contained folder ready to submit to that store |
+| `docs/` | The website, built with [VitePress](https://vitepress.dev) (`cd docs && npm install && npm run dev`) and published to GitHub Pages by `.github/workflows/docs.yml` |
 
 ## Testing
 
@@ -106,9 +111,10 @@ Use a token with full access. The test checks the server side only; how the comm
 The extension calls OpenTodo's REST API (`/api/v1`) with your token:
 
 - `POST /quick-add/parse` reads a quick-add line (writes nothing)
-- `POST /tasks` creates the task, and `POST /tasks/{id}/attachments` adds any links from the line
+- `POST /tasks` creates the task, `POST /labels` creates new labels, and `POST /tasks/{id}/attachments` adds any links from the line
 - `GET /tasks` and `GET /projects` fill the lists
 - `GET /labels` turns the label ids on tasks into names and colors
+- `GET /tasks/{id}/attachments` lists a task's links and files for the details panel
 - `PATCH /tasks/{id}` with `completed_at` completes a task, and with `due`, `priority`, `project_id`, `title` or `description` edits it
 - `DELETE /tasks/{id}` moves a task to the Trash
 

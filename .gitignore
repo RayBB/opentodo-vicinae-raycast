@@ -4,3 +4,6 @@ dist/
 *.log
 vicinae-env.d.ts
 build/
+docs/node_modules/
+docs/.vitepress/dist/
+docs/.vitepress/cache/
