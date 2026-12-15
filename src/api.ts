@@ -176,10 +176,20 @@ export async function listOpenTasks(): Promise<Task[]> {
 }
 
 /** Ask the server which credential and scope the current request uses. */
+export interface Account {
+  /** Older servers (before credential introspection) send no auth object. */
+  auth?: Credential;
+  /** End-to-end encrypted: the API returns titles and notes as ciphertext this extension can't read. */
+  encrypted: boolean;
+}
+
+export async function getAccount(): Promise<Account> {
+  const me = await request<{ auth?: Credential; encryption?: { enabled?: boolean } }>("GET", "/me");
+  return { auth: me.auth, encrypted: me.encryption?.enabled === true };
+}
+
 export async function getCredential(): Promise<Credential | undefined> {
-  // Older servers (before credential introspection) send no auth object.
-  const { auth } = await request<{ auth?: Credential }>("GET", "/me");
-  return auth;
+  return (await getAccount()).auth;
 }
 
 export async function listProjects(): Promise<Project[]> {

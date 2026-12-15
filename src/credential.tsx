@@ -1,11 +1,11 @@
 import { Action, ActionPanel, Color, Icon, List, Toast, openExtensionPreferences, showToast, toastActions } from "./ui";
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, credentialFingerprint, getCredential, serverUrlProblem } from "./api";
+import { ApiError, credentialFingerprint, getAccount, serverUrlProblem } from "./api";
 
 /** Something about the preferences or the token that stops the extension working as expected. */
 export interface CredentialProblem {
   /** server: the Server URL preference is not a URL; unauthorized: the token was rejected; read: the token cannot write. */
-  kind: "server" | "unauthorized" | "read";
+  kind: "server" | "unauthorized" | "read" | "encrypted";
   title: string;
   message: string;
 }
@@ -17,6 +17,13 @@ const READ_ONLY: CredentialProblem = {
   title: "Read-only API token",
   message:
     "This token can browse but not change anything, so adding and completing tasks will fail. Create a token with Full access in OpenTodo under Settings → Integrations → API tokens, then paste it into the extension preferences.",
+};
+
+const ENCRYPTED: CredentialProblem = {
+  kind: "encrypted",
+  title: "Encrypted accounts aren't supported",
+  message:
+    "This OpenTodo account uses end-to-end encryption, so the server only hands out scrambled titles and notes. This extension can't decrypt them yet; use the OpenTodo app for this account.",
 };
 
 function unauthorized(): CredentialProblem {
@@ -47,9 +54,9 @@ async function check(force: boolean): Promise<CredentialProblem | null> {
   if (inflight) return inflight;
   inflight = (async () => {
     try {
-      const auth = await getCredential();
-      // A server without credential introspection says nothing; treat that as fine.
-      const found = auth?.scope === "read" ? READ_ONLY : null;
+      const { auth, encrypted } = await getAccount();
+      // A server without credential introspection says nothing about the scope; treat that as fine.
+      const found = encrypted ? ENCRYPTED : auth?.scope === "read" ? READ_ONLY : null;
       cached = { key, at: Date.now(), problem: found };
       return found;
     } catch (e) {

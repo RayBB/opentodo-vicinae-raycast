@@ -28,6 +28,9 @@ async function main() {
   check("createLabel", !!existing.id, existing);
 
   check("getCredential scope full", (await api.getCredential())?.scope === "full");
+  const account = await api.getAccount();
+  check("getAccount reads encryption flag", typeof account.encrypted === "boolean", account);
+  if (account.encrypted) throw new Error("This test needs an account without end-to-end encryption");
   const tf = await api.getTimeFormat();
   check("getTimeFormat", ["12h", "24h", "system"].includes(tf), tf);
 
