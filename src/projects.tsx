@@ -1,14 +1,19 @@
 import { Action, ActionPanel, Icon, List, Toast, showToast } from "./ui";
 import { useEffect, useState } from "react";
 import { Project, Task, listOpenTasks, listProjects } from "./api";
+import { CredentialEmptyView, ReadOnlyNotice, fatalProblem, useCredential } from "./credential";
 import { TaskList } from "./task-list";
 
 export default function Command() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
+  const { problem, recheck } = useCredential();
+  const fatal = fatalProblem(problem);
 
   useEffect(() => {
+    // Nothing can be listed while the server address is wrong or the token is rejected.
+    if (fatal) return;
     Promise.all([listProjects(), listOpenTasks()])
       .then(([p, t]) => {
         setProjects(p);
@@ -22,7 +27,7 @@ export default function Command() {
         }),
       )
       .finally(() => setLoading(false));
-  }, []);
+  }, [fatal]);
 
   const count = (id: string | null) => tasks.filter((t) => (id ? t.project_id === id : !t.project_id)).length;
   const rows: { id: string | null; name: string; color?: string }[] = [
@@ -30,8 +35,11 @@ export default function Command() {
     ...projects.map((p) => ({ id: p.id, name: p.name, color: p.color })),
   ];
 
+  if (fatal) return <CredentialEmptyView problem={fatal} onRetry={recheck} />;
+
   return (
     <List isLoading={loading} searchBarPlaceholder="Search projects">
+      {problem?.kind === "read" ? <ReadOnlyNotice /> : null}
       {rows.map((p) => (
         <List.Item
           key={p.id ?? "inbox"}

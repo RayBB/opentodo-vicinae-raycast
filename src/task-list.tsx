@@ -11,6 +11,7 @@ import {
   reopenTask,
   serverUrl,
 } from "./api";
+import { CredentialEmptyView, ReadOnlyNotice, fatalProblem, useCredential } from "./credential";
 
 const PRIORITY_COLOR: Record<number, Color> = { 1: Color.Red, 2: Color.Orange, 3: Color.Blue };
 
@@ -32,6 +33,8 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
   const [filter, setFilter] = useState<string>(props.projectId ?? "all");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const { problem, recheck } = useCredential();
+  const fatal = fatalProblem(problem);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -51,8 +54,9 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
   }, []);
 
   useEffect(() => {
+    if (fatal) return;
     load();
-  }, [load]);
+  }, [fatal, load]);
 
   const projectName = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects]);
   const { today } = localNow();
@@ -142,6 +146,9 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
     </>
   );
 
+  // Nothing can be listed while the server address is wrong or the token is rejected.
+  if (fatal) return <CredentialEmptyView problem={fatal} onRetry={recheck} />;
+
   return (
     <List
       isLoading={loading}
@@ -175,6 +182,7 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
           </ActionPanel>
         }
       />
+      {problem?.kind === "read" && visible.length > 0 ? <ReadOnlyNotice /> : null}
       {groups.map(([title, items]) =>
         items.length === 0 ? null : (
           <List.Section key={title} title={title} subtitle={String(items.length)}>
