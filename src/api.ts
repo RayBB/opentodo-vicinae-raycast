@@ -35,6 +35,7 @@ export interface Project {
   color?: string;
   archived?: boolean;
   deleted_at?: number | null;
+  parent_id?: string | null;
   position?: number;
 }
 
@@ -43,6 +44,7 @@ export interface Label {
   name: string;
   color?: string;
   position?: number;
+  created_at?: number;
   deleted_at?: number | null;
 }
 
