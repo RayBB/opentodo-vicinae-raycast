@@ -14,6 +14,8 @@ A [Vicinae](https://vicinae.com) and [Raycast](https://www.raycast.com) extensio
 
 Shortcuts in My Tasks: `⌘N` adds the search text as a new task, `⌘R` refreshes, `⌘O` opens OpenTodo in the browser.
 
+In Quick Add, `↵` adds the task and closes the window. `⌘↵` adds it and keeps the window open for the next one, so you can enter several tasks in a row; the ones you added in that visit are listed under **Added just now**.
+
 ## Quick-add syntax
 
 Your OpenTodo server reads the line, so it follows the same rules as the app, in your account's language:
