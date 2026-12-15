@@ -60,6 +60,16 @@ export interface ParseResult {
   unmatched: string[];
 }
 
+/** The credential GET /me reports for the current request; never contains the secret. */
+export interface Credential {
+  method: "session" | "token";
+  scope: "full" | "read" | "agent" | "admin" | "app";
+  token_id?: string;
+  token_name?: string;
+  writes_allowed?: boolean;
+  writes_denied?: string;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -83,12 +93,34 @@ export function projectUrl(id: string): string {
   return `${serverUrl()}/project/${id}`;
 }
 
+/** What is wrong with the Server URL preference, or null when it looks usable. */
+export function serverUrlProblem(): string | null {
+  const raw = getPreferenceValues<Preferences>().server.trim();
+  if (!raw) return "No server address is set. Enter your OpenTodo address, e.g. https://todo.example.com.";
+  if (!/^https?:\/\//i.test(raw))
+    return "The Server URL must start with http:// or https://, e.g. https://todo.example.com.";
+  try {
+    new URL(raw);
+  } catch {
+    return `“${raw}” is not a valid server address. It should look like https://todo.example.com.`;
+  }
+  return null;
+}
+
+/** Identifies the configured server and token, so checks that depend on them can be cached. */
+export function credentialFingerprint(): string {
+  const { server, token } = getPreferenceValues<Preferences>();
+  return `${server.trim()}\n${token.trim()}`;
+}
+
 async function request<T>(
   method: string,
   path: string,
   body?: unknown,
   headers: Record<string, string> = {},
 ): Promise<T> {
+  const problem = serverUrlProblem();
+  if (problem) throw new ApiError(0, problem);
   const { token } = getPreferenceValues<Preferences>();
   const res = await fetch(`${serverUrl()}/api/v1${path}`, {
     method,
@@ -139,6 +171,13 @@ export async function getTimeFormat(): Promise<TimeFormat> {
 export async function listOpenTasks(): Promise<Task[]> {
   const { tasks } = await request<{ tasks: Task[] }>("GET", "/tasks");
   return tasks.filter((t) => !t.completed_at && !t.deleted_at);
+}
+
+/** Ask the server which credential and scope the current request uses. */
+export async function getCredential(): Promise<Credential | undefined> {
+  // Older servers (before credential introspection) send no auth object.
+  const { auth } = await request<{ auth?: Credential }>("GET", "/me");
+  return auth;
 }
 
 export async function listProjects(): Promise<Project[]> {

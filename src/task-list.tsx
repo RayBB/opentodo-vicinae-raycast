@@ -35,6 +35,7 @@ import {
 } from "./api";
 import { TimeFormat, formatDue } from "./dates";
 import { readCache, updateCachedTasks, writeCache } from "./cache";
+import { CredentialEmptyView, ReadOnlyNotice, fatalProblem, useCredential } from "./credential";
 
 // Priority 1 is the highest and 4 the default; 4 has no tag so most rows stay plain.
 const PRIORITY: Record<number, { label: string; tooltip: string; color: Color }> = {
@@ -224,6 +225,8 @@ export function TaskList(props: {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [showDetails, setShowDetails] = useState(false);
+  const { problem, recheck } = useCredential();
+  const fatal = fatalProblem(problem);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -246,8 +249,9 @@ export function TaskList(props: {
   }, []);
 
   useEffect(() => {
+    if (fatal) return;
     load();
-  }, [load]);
+  }, [fatal, load]);
 
   useEffect(() => {
     LocalStorage.getItem<boolean>(DETAILS_KEY).then((saved) => {
@@ -438,6 +442,9 @@ export function TaskList(props: {
     </>
   );
 
+  // Nothing can be listed while the server address is wrong or the token is rejected.
+  if (fatal) return <CredentialEmptyView problem={fatal} onRetry={recheck} />;
+
   return (
     <List
       isLoading={loading}
@@ -472,6 +479,7 @@ export function TaskList(props: {
           </ActionPanel>
         }
       />
+      {problem?.kind === "read" && visible.length > 0 ? <ReadOnlyNotice /> : null}
       {groups.map(([title, items]) =>
         items.length === 0 ? null : (
           <List.Section key={title} title={title} subtitle={String(items.length)}>

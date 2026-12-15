@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Color, Icon, List, Toast, showHUD, showToast } from "./ui";
 import { useEffect, useRef, useState } from "react";
 import { Chip, ParseResult, parseQuickAdd, quickAdd } from "./api";
+import { CredentialEmptyView, ReadOnlyNotice, fatalProblem, useCredential } from "./credential";
 
 const KIND: Record<string, { label: string; icon: Icon }> = {
   due: { label: "Due", icon: Icon.Calendar },
@@ -33,12 +34,14 @@ export default function Command() {
   const [parsing, setParsing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef("");
+  const { problem, recheck } = useCredential();
+  const fatal = fatalProblem(problem);
 
   // Ask the server to read the line once typing pauses, like the app's quick add preview.
   useEffect(() => {
     const line = text.trim();
     latest.current = line;
-    if (!line) {
+    if (fatal || !line) {
       setParsed(null);
       setParsing(false);
       return;
@@ -58,7 +61,7 @@ export default function Command() {
       }
     }, 300);
     return () => clearTimeout(timer);
-  }, [text]);
+  }, [fatal, text]);
 
   async function add() {
     const line = text.trim();
@@ -85,6 +88,9 @@ export default function Command() {
     </ActionPanel>
   );
 
+  // A wrong server address or a rejected token leaves nothing to add.
+  if (fatal) return <CredentialEmptyView problem={fatal} onRetry={recheck} />;
+
   return (
     <List
       searchText={text}
@@ -102,6 +108,7 @@ export default function Command() {
         />
       ) : (
         <>
+          {problem?.kind === "read" ? <ReadOnlyNotice /> : null}
           <List.Section title="New task">
             <List.Item
               title={current?.title || line}
