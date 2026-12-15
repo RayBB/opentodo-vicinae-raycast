@@ -4,3 +4,6 @@ export * from "@vicinae/api";
 
 /** Vicinae's toasts have no action buttons, so "Undo" is left out. */
 export const toastActions = false;
+
+/** Raycast gives an action panel's second action ⌘↵ itself and ignores it as an explicit shortcut. */
+export const setCmdEnter = true;

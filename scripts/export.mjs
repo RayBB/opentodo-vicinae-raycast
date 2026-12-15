@@ -4,7 +4,7 @@
 //   node scripts/export.mjs raycast   ->  build/raycast/
 // Both stores take an extension as one folder in their own repository, so the
 // export holds everything that folder needs and nothing from this repo's tooling.
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -16,8 +16,11 @@ if (!["vicinae", "raycast"].includes(target)) {
 }
 
 const out = join(root, "build", target);
-rmSync(out, { recursive: true, force: true });
+// Start clean, but keep installed packages so a re-export doesn't need a new npm install.
 mkdirSync(out, { recursive: true });
+for (const entry of readdirSync(out)) {
+  if (entry !== "node_modules") rmSync(join(out, entry), { recursive: true, force: true });
+}
 
 for (const item of ["src", "assets", "README.md", "LICENSE", "tsconfig.json", ".prettierrc"]) {
   cpSync(join(root, item), join(out, item), { recursive: true });
