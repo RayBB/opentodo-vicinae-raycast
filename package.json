@@ -57,13 +57,15 @@
     "lint": "vici lint",
     "export:vicinae": "node scripts/export.mjs vicinae",
     "export:raycast": "node scripts/export.mjs raycast",
-    "format": "prettier --write src scripts targets/raycast/ui.ts"
+    "format": "prettier --write src scripts tests targets/raycast/ui.ts",
+    "test:e2e": "node scripts/e2e.mjs"
   },
   "dependencies": {
     "@vicinae/api": "^0.31.0"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",
+    "esbuild": "^0.25.12",
     "prettier": "^3.10.3",
     "typescript": "^5.9.2"
   }

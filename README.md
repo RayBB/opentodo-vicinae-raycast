@@ -42,7 +42,7 @@ A `#name` that matches none of your projects stays in the title. Labels that don
 
 - Vicinae or Raycast
 - An OpenTodo server, version 1.7.0 or newer (developed against 1.20.0)
-- An OpenTodo API token with **full** access: in OpenTodo open **Settings → Integrations → API tokens → New token**. A read-only token can list tasks but can't add or complete them.
+- An OpenTodo API token with **full** access: in OpenTodo open **Settings → Integrations → API tokens → New token**. A read-only token can list tasks but can't add or complete them. A token limited to certain workspaces (it starts with `otw_`) can't use Quick Add: OpenTodo refuses such tokens on the quick-add route.
 
 ## Setup
 
@@ -82,6 +82,22 @@ The code in `src/` is shared by both launchers. It imports the launcher API only
 | `package.json` | Vicinae manifest, and the source of the command and preference list for both |
 | `targets/raycast/` | What Raycast needs differently: manifest overrides, `ui.ts`, CHANGELOG, ESLint config, lockfile |
 | `scripts/export.mjs` | Writes `build/vicinae/` or `build/raycast/`, a self-contained folder ready to submit to that store |
+
+## Testing
+
+`npm run test:e2e` runs the API client in `src/api.ts` against a real OpenTodo server: Quick Add with existing and new labels, label changes, rescheduling, priority, moving, editing, completing and reopening, repeating tasks, links, subtasks and deleting. Everything it creates goes into a temporary project and is deleted at the end.
+
+```bash
+OT_SERVER=https://todo.example.com OT_TOKEN=ot_... npm run test:e2e
+```
+
+On macOS you can keep the token in the keychain instead of `OT_TOKEN`:
+
+```bash
+security add-generic-password -s opentodo-test -a claude -w "<token>"
+```
+
+Use a token with full access. The test checks the server side only; how the commands look and respond to the keyboard still needs trying in the launcher.
 
 ## How it works
 

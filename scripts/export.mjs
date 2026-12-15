@@ -31,7 +31,7 @@ const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 if (target === "vicinae") {
   cpSync(join(root, "package-lock.json"), join(out, "package-lock.json"));
   for (const key of Object.keys(manifest.scripts))
-    if (key.startsWith("export") || key === "format") delete manifest.scripts[key];
+    if (key.startsWith("export") || key.startsWith("test") || key === "format") delete manifest.scripts[key];
 } else {
   const dir = join(root, "targets", "raycast");
   const { $comment, ...overrides } = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
