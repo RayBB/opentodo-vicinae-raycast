@@ -4,4 +4,3 @@ export function getPreferenceValues() {
   return { server: process.env.OT_SERVER ?? "", token: process.env.OT_TOKEN ?? "" };
 }
 export const toastActions = false;
-export const setCmdEnter = true;

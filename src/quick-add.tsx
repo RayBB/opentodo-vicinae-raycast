@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, LaunchProps, List, Toast, showHUD, showToast, setCmdEnter } from "./ui";
+import { Action, ActionPanel, Color, Icon, LaunchProps, List, Toast, showHUD, showToast } from "./ui";
 import { useEffect, useRef, useState } from "react";
 import {
   Chip,
@@ -269,8 +269,7 @@ export default function Command(props: LaunchProps) {
       <Action
         title="Add and Keep Open"
         icon={Icon.PlusCircle}
-        // Second in the panel, so Raycast binds ⌘↵ to it on its own.
-        shortcut={setCmdEnter ? { modifiers: ["cmd"], key: "enter" } : undefined}
+        // Second in the panel, so the launcher gives it its own shortcut: ⌘↵ in Raycast, ⇧↵ in Vicinae.
         onAction={() => add(true)}
       />
     </ActionPanel>

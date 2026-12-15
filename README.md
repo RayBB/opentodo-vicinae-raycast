@@ -18,7 +18,7 @@ On a task: `⌘⇧D` reschedules, `⌘⇧P` sets the priority, `⌘⇧M` moves i
 
 You can also add a task straight from the launcher's main search: set **Quick Add Task** as a fallback command (Vicinae: run **Manage Fallback Commands**; Raycast: Settings → Extensions → Fallback Commands, or the action panel's **Add to Fallbacks**). When a search has no results, the command opens with the text you typed already filled in.
 
-In Quick Add, `↵` adds the task and closes the window. `⌘↵` adds it and keeps the window open for the next one, so you can enter several tasks in a row; the ones you added in that visit are listed under **Added just now**.
+In Quick Add, `↵` adds the task and closes the window. `⇧↵` in Vicinae (`⌘↵` in Raycast) adds it and keeps the window open for the next one, so you can enter several tasks in a row; the ones you added in that visit are listed under **Added just now**.
 
 ## Quick-add syntax
 
