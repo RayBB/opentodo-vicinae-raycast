@@ -192,6 +192,10 @@ export async function listLabels(): Promise<Label[]> {
   return labels.filter((l) => !l.deleted_at).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
 }
 
+export function createLabel(name: string): Promise<Label> {
+  return request<Label>("POST", "/labels", { name });
+}
+
 export function completeTask(id: string): Promise<Task> {
   return request<Task>("PATCH", `/tasks/${encodeURIComponent(id)}`, { completed_at: Date.now() });
 }
@@ -208,6 +212,8 @@ export interface TaskPatch {
   project_id?: string | null;
   priority?: number;
   start?: string | null;
+  /** Label ids; replaces the task's whole label list. */
+  labels?: string[];
 }
 
 export function updateTask(id: string, patch: TaskPatch): Promise<Task> {
@@ -263,9 +269,19 @@ export async function quickAdd(line: string, parsed?: ParseResult): Promise<Quic
 
   const skipped: string[] = [];
   const labels = (f.labels as { id?: string; name: string }[] | undefined) ?? [];
-  const labelIds = labels.filter((l) => l.id).map((l) => l.id as string);
+  // A label the account doesn't have yet is created first, like the app does.
+  const labelIds: string[] = [];
+  for (const l of labels) {
+    if (l.id) labelIds.push(l.id);
+    else {
+      try {
+        labelIds.push((await createLabel(l.name)).id);
+      } catch {
+        skipped.push(`new label @${l.name}`);
+      }
+    }
+  }
   if (labelIds.length) body.labels = labelIds;
-  for (const l of labels) if (!l.id) skipped.push(`new label @${l.name}`);
   if (Array.isArray(f.reminders) && f.reminders.length) skipped.push("reminder");
   if (f.spent_minutes) skipped.push("time spent");
 

@@ -59,6 +59,7 @@ function daysUntilNextMonday(): number {
 const RESCHEDULE_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "d" };
 const PRIORITY_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "p" };
 const MOVE_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "m" };
+const LABELS_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "l" };
 const DELETE_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "delete" };
 
 function EditTaskForm({ task, onSaved }: { task: Task; onSaved: (task: Task) => void }) {
@@ -367,6 +368,17 @@ export function TaskList(props: {
     return change(task, () => updateTask(task.id, { priority }), `Priority P${priority}`);
   }
 
+  function toggleLabel(task: Task, label: Label) {
+    const current = task.labels ?? [];
+    const on = current.includes(label.id);
+    const next = on ? current.filter((id) => id !== label.id) : [...current, label.id];
+    return change(
+      task,
+      () => updateTask(task.id, { labels: next }),
+      on ? `Removed @${label.name}` : `Added @${label.name}`,
+    );
+  }
+
   function moveToProject(task: Task, id: string | null) {
     const name = id ? (projectName.get(id) ?? "project") : "Inbox";
     return change(task, () => updateTask(task.id, { project_id: id }), `Moved to ${name}`);
@@ -572,6 +584,21 @@ export function TaskList(props: {
                           />
                         ))}
                       </ActionPanel.Submenu>
+                      {labels.length > 0 ? (
+                        <ActionPanel.Submenu title="Labels" icon={Icon.Tag} shortcut={LABELS_SHORTCUT}>
+                          {labels.map((l) => {
+                            const on = (t.labels ?? []).includes(l.id);
+                            return (
+                              <Action
+                                key={l.id}
+                                title={on ? `${l.name} ✓` : l.name}
+                                icon={{ source: on ? Icon.CheckCircle : Icon.Circle, tintColor: l.color || undefined }}
+                                onAction={() => toggleLabel(t, l)}
+                              />
+                            );
+                          })}
+                        </ActionPanel.Submenu>
+                      ) : null}
                       <ActionPanel.Submenu title="Move to Project" icon={Icon.Folder} shortcut={MOVE_SHORTCUT}>
                         <Action
                           title={`Inbox${!t.project_id ? " (current)" : ""}`}
