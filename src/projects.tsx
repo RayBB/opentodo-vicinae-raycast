@@ -1,11 +1,14 @@
 import { Action, ActionPanel, Icon, List, Toast, showToast } from "./ui";
 import { useEffect, useState } from "react";
 import { Project, Task, listOpenTasks, listProjects } from "./api";
+import { readCache, writeCache } from "./cache";
 import { TaskList } from "./task-list";
 
 export default function Command() {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [tasks, setTasks] = useState<Task[]>([]);
+  // Draw the lists saved on disk at once; the fetch below replaces them.
+  const [cached] = useState(readCache);
+  const [projects, setProjects] = useState<Project[]>(cached?.projects ?? []);
+  const [tasks, setTasks] = useState<Task[]>(cached?.tasks ?? []);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -13,6 +16,7 @@ export default function Command() {
       .then(([p, t]) => {
         setProjects(p);
         setTasks(t);
+        writeCache({ tasks: t, projects: p });
       })
       .catch((e) =>
         showToast({

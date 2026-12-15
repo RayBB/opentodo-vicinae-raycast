@@ -11,6 +11,7 @@ import {
   reopenTask,
   serverUrl,
 } from "./api";
+import { readCache, updateCachedTasks, writeCache } from "./cache";
 
 const PRIORITY_COLOR: Record<number, Color> = { 1: Color.Red, 2: Color.Orange, 3: Color.Blue };
 
@@ -27,8 +28,10 @@ function sortKey(t: Task): string {
 }
 
 export function TaskList(props: { projectId?: string; projectName?: string }) {
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
+  // Draw the lists saved on disk at once; the fetch below replaces them.
+  const [cached] = useState(readCache);
+  const [tasks, setTasks] = useState<Task[]>(cached?.tasks ?? []);
+  const [projects, setProjects] = useState<Project[]>(cached?.projects ?? []);
   const [filter, setFilter] = useState<string>(props.projectId ?? "all");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -39,6 +42,7 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
       const [t, p] = await Promise.all([listOpenTasks(), listProjects()]);
       setTasks(t);
       setProjects(p);
+      writeCache({ tasks: t, projects: p });
     } catch (e) {
       await showToast({
         style: Toast.Style.Failure,
@@ -68,15 +72,21 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
     ["No date", visible.filter((t) => !t.due?.date)],
   ];
 
+  /** Change the list on screen and the saved one together, so a reopen shows the same. */
+  function changeTasks(change: (tasks: Task[]) => Task[]): void {
+    setTasks(change);
+    updateCachedTasks(change);
+  }
+
   async function complete(task: Task) {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Completing…" });
     try {
       const after = await completeTask(task.id);
       if (!after.completed_at && after.due?.date) {
         // A recurring task stays open and moves to its next date.
-        setTasks((ts) => ts.map((t) => (t.id === task.id ? after : t)));
+        changeTasks((ts) => ts.map((t) => (t.id === task.id ? after : t)));
       } else {
-        setTasks((ts) => ts.filter((t) => t.id !== task.id));
+        changeTasks((ts) => ts.filter((t) => t.id !== task.id));
       }
       await toast.hide();
       const done: Toast.Options = {
