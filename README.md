@@ -9,7 +9,7 @@ A [Vicinae](https://vicinae.com) and [Raycast](https://www.raycast.com) extensio
 | Command | What it does |
 |---|---|
 | **Quick Add Task** | Type a task the way you would in OpenTodo's quick add. While you type, it shows what your server understood (due date and time, project, labels, priority, repeat) before you save. |
-| **My Tasks** | Open tasks grouped into Overdue, Today, Upcoming and No date, with a project filter. Press Enter to complete a task; a repeating task moves to its next date. |
+| **My Tasks** | Open tasks grouped into Overdue, Today, Upcoming and No date, with a project filter. Each day is sorted by time, then priority, and priority 1–3 shows as a P1/P2/P3 tag in its colour. Press Enter to complete a task; a repeating task moves to its next date. |
 | **Show Projects** | Your Inbox and projects with their open-task counts; open one to see its tasks. |
 
 Shortcuts in My Tasks: `⌘N` adds the search text as a new task, `⌘R` refreshes, `⌘O` opens OpenTodo in the browser.
