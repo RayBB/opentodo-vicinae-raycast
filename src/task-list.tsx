@@ -1,4 +1,16 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List, Toast, open, showToast, toastActions } from "./ui";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Icon,
+  Keyboard,
+  List,
+  LocalStorage,
+  Toast,
+  open,
+  showToast,
+  toastActions,
+} from "./ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Project,
@@ -13,13 +25,72 @@ import {
 } from "./api";
 
 const PRIORITY_COLOR: Record<number, Color> = { 1: Color.Red, 2: Color.Orange, 3: Color.Blue };
+const PRIORITY_TEXT: Record<number, string> = { 1: "High", 2: "Medium", 3: "Low" };
+
+const DETAILS_KEY = "showTaskDetails";
+const DETAILS_SHORTCUT: Keyboard.Shortcut = { key: "d", modifiers: ["cmd"] };
+
+function dayLabel(date: string, today: string): string {
+  const tomorrow = localNow(new Date(Date.now() + 86_400_000)).today;
+  return date === today ? "Today" : date === tomorrow ? "Tomorrow" : date;
+}
 
 function dueLabel(t: Task, today: string): string | undefined {
   if (!t.due?.date) return undefined;
-  const d = t.due.date;
-  const tomorrow = localNow(new Date(Date.now() + 86_400_000)).today;
-  const day = d === today ? "Today" : d === tomorrow ? "Tomorrow" : d;
+  const day = dayLabel(t.due.date, today);
   return t.due.time ? `${day} ${t.due.time}` : day;
+}
+
+function estimateLabel(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours} h ${rest} min` : `${hours} h`;
+}
+
+/** The side panel: the notes as markdown, then the task's scheduling and priority. */
+function TaskDetail(props: { task: Task; projectName?: string; today: string }) {
+  const { task: t, projectName, today } = props;
+  const overdue = !!t.due?.date && t.due.date < today;
+  const due = dueLabel(t, today);
+
+  const rows: { title: string; text: string | { color: Color; value: string }; icon: Icon }[] = [];
+  if (projectName) rows.push({ title: "Project", text: projectName, icon: Icon.Folder });
+  if (due)
+    rows.push({
+      title: "Due",
+      text: overdue ? { color: Color.Red, value: due } : due,
+      icon: Icon.Calendar,
+    });
+  if (t.deadline)
+    rows.push({
+      title: "Deadline",
+      text: t.deadline < today ? { color: Color.Red, value: t.deadline } : t.deadline,
+      icon: Icon.Flag,
+    });
+  if (t.priority && t.priority < 4)
+    rows.push({
+      title: "Priority",
+      text: { color: PRIORITY_COLOR[t.priority] ?? Color.SecondaryText, value: PRIORITY_TEXT[t.priority] },
+      icon: Icon.BarChart,
+    });
+  if (t.recurrence) rows.push({ title: "Repeats", text: t.recurrence, icon: Icon.Repeat });
+  if (t.estimate_minutes) rows.push({ title: "Estimate", text: estimateLabel(t.estimate_minutes), icon: Icon.Clock });
+
+  return (
+    <List.Item.Detail
+      markdown={[`# ${t.title}`, t.description?.trim()].filter(Boolean).join("\n\n")}
+      metadata={
+        rows.length ? (
+          <List.Item.Detail.Metadata>
+            {rows.map((row) => (
+              <List.Item.Detail.Metadata.Label key={row.title} title={row.title} text={row.text} icon={row.icon} />
+            ))}
+          </List.Item.Detail.Metadata>
+        ) : undefined
+      }
+    />
+  );
 }
 
 function sortKey(t: Task): string {
@@ -32,6 +103,7 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
   const [filter, setFilter] = useState<string>(props.projectId ?? "all");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [showDetails, setShowDetails] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -53,6 +125,18 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    LocalStorage.getItem<boolean>(DETAILS_KEY).then((saved) => {
+      if (typeof saved === "boolean") setShowDetails(saved);
+    });
+  }, []);
+
+  function toggleDetails() {
+    const next = !showDetails;
+    setShowDetails(next);
+    LocalStorage.setItem(DETAILS_KEY, next);
+  }
 
   const projectName = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects]);
   const { today } = localNow();
@@ -130,6 +214,14 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
       onAction={addFromSearch}
     />
   );
+  const detailsAction = (
+    <Action
+      title={showDetails ? "Hide Details" : "Show Details"}
+      icon={showDetails ? Icon.EyeDisabled : Icon.Eye}
+      shortcut={DETAILS_SHORTCUT}
+      onAction={toggleDetails}
+    />
+  );
   const commonActions = (
     <>
       <Action title="Refresh" icon={Icon.ArrowClockwise} shortcut={Keyboard.Shortcut.Common.Refresh} onAction={load} />
@@ -145,6 +237,7 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
   return (
     <List
       isLoading={loading}
+      isShowingDetail={showDetails}
       navigationTitle={props.projectName ?? "My Tasks"}
       searchBarPlaceholder="Search tasks, or type a new one and press ⌘N"
       searchText={search}
@@ -193,16 +286,18 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
                 <List.Item
                   key={t.id}
                   title={t.title}
-                  subtitle={t.description?.split("\n")[0]}
+                  subtitle={showDetails ? undefined : t.description?.split("\n")[0]}
                   keywords={[pname ?? "", t.description ?? ""].filter(Boolean)}
                   icon={{
                     source: Icon.Circle,
                     tintColor: PRIORITY_COLOR[t.priority ?? 4] ?? Color.SecondaryText,
                   }}
-                  accessories={accessories}
+                  accessories={showDetails ? [] : accessories}
+                  detail={showDetails ? <TaskDetail task={t} projectName={pname} today={today} /> : undefined}
                   actions={
                     <ActionPanel>
                       <Action title="Complete Task" icon={Icon.CheckCircle} onAction={() => complete(t)} />
+                      {detailsAction}
                       {addAction}
                       <Action.CopyToClipboard
                         title="Copy Title"
