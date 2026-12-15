@@ -9,10 +9,12 @@ A [Vicinae](https://vicinae.com) and [Raycast](https://www.raycast.com) extensio
 | Command | What it does |
 |---|---|
 | **Quick Add Task** | Type a task the way you would in OpenTodo's quick add. While you type, it shows what your server understood (due date and time, project, labels, priority, repeat) before you save. |
-| **My Tasks** | Open tasks grouped into Overdue, Today, Upcoming and No date, with a project filter. Press Enter to complete a task; a repeating task moves to its next date. |
+| **My Tasks** | Open tasks grouped into Overdue, Today, Upcoming and No date, with a project filter. Press Enter to complete a task; a repeating task moves to its next date. On any task you can also reschedule it, set its priority, move it to a project, edit its title and notes, or delete it. |
 | **Show Projects** | Your Inbox and projects with their open-task counts; open one to see its tasks. |
 
 Shortcuts in My Tasks: `⌘N` adds the search text as a new task, `⌘R` refreshes, `⌘O` opens OpenTodo in the browser.
+
+On a task: `⌘⇧D` reschedules, `⌘⇧P` sets the priority, `⌘⇧M` moves it to a project, `⌘E` edits the title and notes, `⌘⇧⌫` deletes it (it goes to the Trash in OpenTodo).
 
 ## Quick-add syntax
 
@@ -84,7 +86,8 @@ The extension calls OpenTodo's REST API (`/api/v1`) with your token:
 - `POST /quick-add/parse` reads a quick-add line (writes nothing)
 - `POST /tasks` creates the task, and `POST /tasks/{id}/attachments` adds any links from the line
 - `GET /tasks` and `GET /projects` fill the lists
-- `PATCH /tasks/{id}` with `completed_at` completes a task
+- `PATCH /tasks/{id}` with `completed_at` completes a task, and with `due`, `priority`, `project_id`, `title` or `description` edits it
+- `DELETE /tasks/{id}` moves a task to the Trash
 
 ## License
 

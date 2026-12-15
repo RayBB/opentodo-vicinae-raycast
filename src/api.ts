@@ -19,6 +19,7 @@ export interface Task {
   parent_id?: string | null;
   priority?: number;
   due?: Due | null;
+  start?: string | null;
   deadline?: string | null;
   recurrence?: string | null;
   labels?: string[];
@@ -121,6 +122,36 @@ export function completeTask(id: string): Promise<Task> {
 
 export function reopenTask(id: string): Promise<Task> {
   return request<Task>("PATCH", `/tasks/${encodeURIComponent(id)}`, { completed_at: null });
+}
+
+/** The task fields the extension edits; PATCH replaces the ones it is sent. */
+export interface TaskPatch {
+  title?: string;
+  description?: string;
+  due?: Due | null;
+  project_id?: string | null;
+  priority?: number;
+  start?: string | null;
+}
+
+export function updateTask(id: string, patch: TaskPatch): Promise<Task> {
+  return request<Task>("PATCH", `/tasks/${encodeURIComponent(id)}`, patch);
+}
+
+/** Change only the due date, keeping the time and zone the due already has. */
+export function rescheduleTask(task: Task, date: string | null): Promise<Task> {
+  const due = date
+    ? { date, ...(task.due?.time ? { time: task.due.time } : {}), ...(task.due?.tz ? { tz: task.due.tz } : {}) }
+    : null;
+  const patch: TaskPatch = { due };
+  // A parked (someday) task stays parked when it gets a due, so clear that too.
+  if (date && task.start === "someday") patch.start = null;
+  return updateTask(task.id, patch);
+}
+
+/** Soft delete: the task goes to the Trash in OpenTodo, from where it can be restored. */
+export function deleteTask(id: string): Promise<void> {
+  return request<void>("DELETE", `/tasks/${encodeURIComponent(id)}`);
 }
 
 export function parseQuickAdd(line: string): Promise<ParseResult> {
