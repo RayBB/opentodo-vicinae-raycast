@@ -13,7 +13,12 @@ import {
   taskUrl,
 } from "./api";
 
-const PRIORITY_COLOR: Record<number, Color> = { 1: Color.Red, 2: Color.Orange, 3: Color.Blue };
+// Priority 1 is the highest and 4 the default; 4 has no tag so most rows stay plain.
+const PRIORITY: Record<number, { label: string; tooltip: string; color: Color }> = {
+  1: { label: "P1", tooltip: "Priority 1 (highest)", color: Color.Red },
+  2: { label: "P2", tooltip: "Priority 2", color: Color.Orange },
+  3: { label: "P3", tooltip: "Priority 3", color: Color.Blue },
+};
 
 function dueLabel(t: Task, today: string): string | undefined {
   if (!t.due?.date) return undefined;
@@ -23,8 +28,12 @@ function dueLabel(t: Task, today: string): string | undefined {
   return t.due.time ? `${day} ${t.due.time}` : day;
 }
 
-function sortKey(t: Task): string {
-  return `${t.due?.date ?? "9999-99-99"} ${t.due?.time ?? "99:99"} ${t.priority ?? 4}`;
+/** Earliest date first, so each date section reads in order; inside a day, time then highest priority. */
+function compareTasks(a: Task, b: Task): number {
+  const date = (a.due?.date ?? "9999-99-99").localeCompare(b.due?.date ?? "9999-99-99");
+  if (date !== 0) return date;
+  const time = (a.due?.time ?? "99:99").localeCompare(b.due?.time ?? "99:99");
+  return time !== 0 ? time : (a.priority ?? 4) - (b.priority ?? 4);
 }
 
 export function TaskList(props: { projectId?: string; projectName?: string }) {
@@ -60,7 +69,7 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
 
   const visible = tasks
     .filter((t) => filter === "all" || (filter === "inbox" ? !t.project_id : t.project_id === filter))
-    .sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+    .sort(compareTasks);
 
   const groups: [string, Task[]][] = [
     ["Overdue", visible.filter((t) => t.due?.date && t.due.date < today)],
@@ -183,7 +192,10 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
             {items.map((t) => {
               const pname = t.project_id ? projectName.get(t.project_id) : "Inbox";
               const due = dueLabel(t, today);
+              const priority = PRIORITY[t.priority ?? 4];
               const accessories: List.Item.Accessory[] = [];
+              if (priority)
+                accessories.push({ tag: { value: priority.label, color: priority.color }, tooltip: priority.tooltip });
               if (t.recurrence) accessories.push({ icon: Icon.Repeat, tooltip: t.recurrence });
               if (pname && !props.projectId) accessories.push({ tag: pname });
               if (due)
@@ -199,7 +211,7 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
                   keywords={[pname ?? "", t.description ?? ""].filter(Boolean)}
                   icon={{
                     source: Icon.Circle,
-                    tintColor: PRIORITY_COLOR[t.priority ?? 4] ?? Color.SecondaryText,
+                    tintColor: priority?.color ?? Color.SecondaryText,
                   }}
                   accessories={accessories}
                   actions={
