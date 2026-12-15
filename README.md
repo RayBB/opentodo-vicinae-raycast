@@ -9,7 +9,7 @@ A [Vicinae](https://vicinae.com) and [Raycast](https://www.raycast.com) extensio
 | Command | What it does |
 |---|---|
 | **Quick Add Task** | Type a task the way you would in OpenTodo's quick add. While you type, it shows what your server understood (due date and time, project, labels, priority, repeat) before you save. |
-| **My Tasks** | Open tasks grouped into Overdue, Today, Upcoming and No date, with a project filter. Each day is sorted by time, then priority, and priority 1–3 shows as a P1/P2/P3 tag in its colour. Each task shows its labels and deadline; labels can be searched. A subtask shows its parent's title and sits under the parent when both are in the same group; **Show Subtasks** opens just that task's subtasks. On any task you can also reschedule it, set its priority, move it to a project, edit its title and notes, or delete it. Press Enter to complete a task; a repeating task moves to its next date. Press `⌘D` for a side panel with the notes and the task's details. |
+| **My Tasks** | Open tasks grouped into Overdue, Today, Upcoming and No date, with a project filter. Each day is sorted by time, then priority, and priority 1–3 shows as a P1/P2/P3 tag in its colour. Each task shows its labels and deadline; labels can be searched. A subtask shows its parent's title and sits under the parent when both are in the same group; **Show Subtasks** opens just that task's subtasks. On any task you can also reschedule it, set its priority, move it to a project, edit it (⌘E: title, notes, due date and time, deadline, repeat, project, priority and labels), or delete it. Press Enter to complete a task; a repeating task moves to its next date. Press `⌘D` for a side panel with the notes and the task's details. |
 | **Show Projects** | Your Inbox and projects with their open-task counts; open one to see its tasks. |
 
 Shortcuts in My Tasks: `⌘N` adds the search text as a new task, `⌘R` refreshes, `⌘O` opens the selected task in the OpenTodo web app, `⌘D` shows or hides the details panel. In Show Projects, `⌘O` opens the selected project. The **Open OpenTodo** action still opens the server's home page.
@@ -85,7 +85,7 @@ The code in `src/` is shared by both launchers. It imports the launcher API only
 
 ## Testing
 
-`npm run test:e2e` runs the API client in `src/api.ts` against a real OpenTodo server: Quick Add with existing and new labels, label changes, rescheduling, priority, moving, editing, completing and reopening, repeating tasks, links, subtasks and deleting. Everything it creates goes into a temporary project and is deleted at the end.
+`npm run test:e2e` runs the API client in `src/api.ts` against a real OpenTodo server: Quick Add with existing and new labels, label changes, the edit form's fields, rescheduling, priority, moving, editing, completing and reopening, repeating tasks, links, subtasks and deleting. Everything it creates goes into a temporary project and is deleted at the end.
 
 ```bash
 OT_SERVER=https://todo.example.com OT_TOKEN=ot_... npm run test:e2e

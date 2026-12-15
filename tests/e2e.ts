@@ -98,6 +98,26 @@ async function main() {
   t = await api.updateTask(task.id, { title: `Claude e2e ${suffix} edited`, description: "Some **notes**" });
   check("edit title and notes", t.title.endsWith("edited") && t.description === "Some **notes**", t);
 
+  // What the Edit form sends: due with a time, deadline, repeat rule, and clearing them.
+  const tomorrow = api.localNow(new Date(Date.now() + 86400000)).today;
+  t = await api.updateTask(task.id, { due: { date: tomorrow, time: "09:30" } });
+  check("edit: due date and time", t.due?.date === tomorrow && t.due?.time === "09:30", t.due);
+  t = await api.updateTask(task.id, { deadline: tomorrow });
+  check("edit: set deadline", t.deadline === tomorrow, t.deadline);
+  t = await api.updateTask(task.id, { deadline: null });
+  check("edit: clear deadline", !t.deadline, t.deadline);
+  t = await api.updateTask(task.id, { recurrence: "Every Monday" });
+  check("edit: set repeat (stored canonical)", t.recurrence === "every monday", t.recurrence);
+  t = await api.updateTask(task.id, { recurrence: null });
+  check("edit: stop repeating", !t.recurrence, t.recurrence);
+  t = await api.updateTask(task.id, { labels: [] });
+  check("edit: clear labels", (t.labels ?? []).length === 0, t.labels);
+  const bad = await api.updateTask(task.id, { recurrence: "whenever I feel like it" }).then(
+    () => "accepted",
+    (e) => e.message,
+  );
+  console.log("      invalid repeat rule ->", bad);
+
   // Complete and undo.
   t = await api.completeTask(task.id);
   check("complete", !!t.completed_at, t.completed_at);

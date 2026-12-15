@@ -3,7 +3,6 @@ import {
   ActionPanel,
   Alert,
   Color,
-  Form,
   Icon,
   Keyboard,
   List,
@@ -34,6 +33,7 @@ import {
   updateTask,
 } from "./api";
 import { TimeFormat, formatDue } from "./dates";
+import { EditTaskForm } from "./edit-task";
 import { readCache, updateCachedTasks, writeCache } from "./cache";
 import { CredentialEmptyView, ReadOnlyNotice, fatalProblem, useCredential } from "./credential";
 
@@ -61,53 +61,6 @@ const PRIORITY_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key:
 const MOVE_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "m" };
 const LABELS_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "l" };
 const DELETE_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "delete" };
-
-function EditTaskForm({ task, onSaved }: { task: Task; onSaved: (task: Task) => void }) {
-  return (
-    <Form
-      navigationTitle="Edit Task"
-      actions={
-        <ActionPanel>
-          <Action.SubmitForm
-            title="Save"
-            icon={Icon.Check}
-            onSubmit={async (values: Form.Values) => {
-              const title = String(values.title ?? "").trim();
-              if (!title) {
-                await showToast({ style: Toast.Style.Failure, title: "The title cannot be empty" });
-                return false;
-              }
-              const toast = await showToast({ style: Toast.Style.Animated, title: "Saving…" });
-              try {
-                const description = String(values.description ?? "");
-                const after = await updateTask(task.id, {
-                  title,
-                  // Only touch the note when it changed, so notes held in the rich-text document stay as they are.
-                  ...(description !== (task.description ?? "") ? { description } : {}),
-                });
-                onSaved(after);
-                await toast.hide();
-              } catch (e) {
-                toast.style = Toast.Style.Failure;
-                toast.title = "Could not save task";
-                toast.message = e instanceof Error ? e.message : String(e);
-                return false;
-              }
-            }}
-          />
-        </ActionPanel>
-      }
-    >
-      <Form.TextField id="title" title="Title" defaultValue={task.title} autoFocus />
-      <Form.TextArea
-        id="description"
-        title="Description"
-        placeholder="Markdown is fine"
-        defaultValue={task.description ?? ""}
-      />
-    </Form>
-  );
-}
 
 const DETAILS_KEY = "showTaskDetails";
 const DETAILS_SHORTCUT: Keyboard.Shortcut = { key: "d", modifiers: ["cmd"] };
@@ -615,12 +568,14 @@ export function TaskList(props: {
                         ))}
                       </ActionPanel.Submenu>
                       <Action.Push
-                        title="Edit Title and Notes"
+                        title="Edit Task"
                         icon={Icon.Pencil}
                         shortcut={Keyboard.Shortcut.Common.Edit}
                         target={
                           <EditTaskForm
                             task={t}
+                            projects={projects}
+                            labels={labels}
                             onSaved={(after) => changeTasks((ts) => ts.map((x) => (x.id === after.id ? after : x)))}
                           />
                         }

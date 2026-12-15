@@ -214,6 +214,10 @@ export interface TaskPatch {
   start?: string | null;
   /** Label ids; replaces the task's whole label list. */
   labels?: string[];
+  /** "YYYY-MM-DD", or null to clear. */
+  deadline?: string | null;
+  /** A rule such as "every monday", or null to stop repeating. */
+  recurrence?: string | null;
 }
 
 export function updateTask(id: string, patch: TaskPatch): Promise<Task> {
