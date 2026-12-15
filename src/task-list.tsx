@@ -4,6 +4,7 @@ import {
   Project,
   Task,
   completeTask,
+  getTimeFormat,
   listOpenTasks,
   listProjects,
   localNow,
@@ -12,6 +13,7 @@ import {
   serverUrl,
   taskUrl,
 } from "./api";
+import { TimeFormat, formatDue } from "./dates";
 
 // Priority 1 is the highest and 4 the default; 4 has no tag so most rows stay plain.
 const PRIORITY: Record<number, { label: string; tooltip: string; color: Color }> = {
@@ -19,14 +21,6 @@ const PRIORITY: Record<number, { label: string; tooltip: string; color: Color }>
   2: { label: "P2", tooltip: "Priority 2", color: Color.Orange },
   3: { label: "P3", tooltip: "Priority 3", color: Color.Blue },
 };
-
-function dueLabel(t: Task, today: string): string | undefined {
-  if (!t.due?.date) return undefined;
-  const d = t.due.date;
-  const tomorrow = localNow(new Date(Date.now() + 86_400_000)).today;
-  const day = d === today ? "Today" : d === tomorrow ? "Tomorrow" : d;
-  return t.due.time ? `${day} ${t.due.time}` : day;
-}
 
 /** Earliest date first, so each date section reads in order; inside a day, time then highest priority. */
 function compareTasks(a: Task, b: Task): number {
@@ -39,6 +33,7 @@ function compareTasks(a: Task, b: Task): number {
 export function TaskList(props: { projectId?: string; projectName?: string }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [timeFormat, setTimeFormat] = useState<TimeFormat>("system");
   const [filter, setFilter] = useState<string>(props.projectId ?? "all");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -46,9 +41,10 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [t, p] = await Promise.all([listOpenTasks(), listProjects()]);
+      const [t, p, format] = await Promise.all([listOpenTasks(), listProjects(), getTimeFormat()]);
       setTasks(t);
       setProjects(p);
+      setTimeFormat(format);
     } catch (e) {
       await showToast({
         style: Toast.Style.Failure,
@@ -92,7 +88,10 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
       const done: Toast.Options = {
         style: Toast.Style.Success,
         title: `Completed “${task.title}”`,
-        message: !after.completed_at && after.due?.date ? `Next: ${after.due.date}` : undefined,
+        message:
+          !after.completed_at && after.due?.date
+            ? `Next: ${formatDue(after.due, today, timeFormat)?.label ?? after.due.date}`
+            : undefined,
       };
       // A finished one-off task can be reopened; a repeating one has already moved on.
       if (toastActions && after.completed_at) {
@@ -191,7 +190,7 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
           <List.Section key={title} title={title} subtitle={String(items.length)}>
             {items.map((t) => {
               const pname = t.project_id ? projectName.get(t.project_id) : "Inbox";
-              const due = dueLabel(t, today);
+              const due = formatDue(t.due, today, timeFormat);
               const priority = PRIORITY[t.priority ?? 4];
               const accessories: List.Item.Accessory[] = [];
               if (priority)
@@ -200,8 +199,9 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
               if (pname && !props.projectId) accessories.push({ tag: pname });
               if (due)
                 accessories.push({
-                  text: { value: due, color: title === "Overdue" ? Color.Red : undefined },
+                  text: { value: due.label, color: title === "Overdue" ? Color.Red : undefined },
                   icon: Icon.Calendar,
+                  tooltip: due.tooltip,
                 });
               return (
                 <List.Item
