@@ -22,6 +22,7 @@ export interface Task {
   due?: Due | null;
   deadline?: string | null;
   recurrence?: string | null;
+  estimate_minutes?: number | null;
   labels?: string[];
   completed_at?: number | null;
   deleted_at?: number | null;
