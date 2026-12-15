@@ -14,6 +14,8 @@ A [Vicinae](https://vicinae.com) and [Raycast](https://www.raycast.com) extensio
 
 Shortcuts in My Tasks: `⌘N` adds the search text as a new task, `⌘R` refreshes, `⌘O` opens OpenTodo in the browser.
 
+You can also add a task straight from the launcher's main search: set **Quick Add Task** as a fallback command (Vicinae: run **Manage Fallback Commands**; Raycast: Settings → Extensions → Fallback Commands, or the action panel's **Add to Fallbacks**). When a search has no results, the command opens with the text you typed already filled in.
+
 ## Quick-add syntax
 
 Your OpenTodo server reads the line, so it follows the same rules as the app, in your account's language:
