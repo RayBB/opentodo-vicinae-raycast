@@ -36,6 +36,14 @@ export interface Project {
   position?: number;
 }
 
+export interface Label {
+  id: string;
+  name: string;
+  color?: string;
+  position?: number;
+  deleted_at?: number | null;
+}
+
 export interface Chip {
   kind: string;
   text: string;
@@ -134,6 +142,11 @@ export async function listOpenTasks(): Promise<Task[]> {
 export async function listProjects(): Promise<Project[]> {
   const { projects } = await request<{ projects: Project[] }>("GET", "/projects");
   return projects.filter((p) => !p.archived && !p.deleted_at).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+}
+
+export async function listLabels(): Promise<Label[]> {
+  const { labels } = await request<{ labels: Label[] }>("GET", "/labels");
+  return labels.filter((l) => !l.deleted_at).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
 }
 
 export function completeTask(id: string): Promise<Task> {

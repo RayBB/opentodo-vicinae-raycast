@@ -1,10 +1,12 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List, Toast, open, showToast, toastActions } from "./ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Label,
   Project,
   Task,
   completeTask,
   getTimeFormat,
+  listLabels,
   listOpenTasks,
   listProjects,
   localNow,
@@ -34,6 +36,7 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [timeFormat, setTimeFormat] = useState<TimeFormat>("system");
+  const [labels, setLabels] = useState<Label[]>([]);
   const [filter, setFilter] = useState<string>(props.projectId ?? "all");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -41,9 +44,10 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [t, p, format] = await Promise.all([listOpenTasks(), listProjects(), getTimeFormat()]);
+      const [t, p, l, format] = await Promise.all([listOpenTasks(), listProjects(), listLabels(), getTimeFormat()]);
       setTasks(t);
       setProjects(p);
+      setLabels(l);
       setTimeFormat(format);
     } catch (e) {
       await showToast({
@@ -61,6 +65,7 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
   }, [load]);
 
   const projectName = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects]);
+  const labelById = useMemo(() => new Map(labels.map((l) => [l.id, l])), [labels]);
   const { today } = localNow();
 
   const visible = tasks
@@ -191,7 +196,11 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
             {items.map((t) => {
               const pname = t.project_id ? projectName.get(t.project_id) : "Inbox";
               const due = formatDue(t.due, today, timeFormat);
+              const deadline = t.deadline ? formatDue({ date: t.deadline }, today, timeFormat) : undefined;
               const priority = PRIORITY[t.priority ?? 4];
+              const taskLabels = (t.labels ?? [])
+                .map((id) => labelById.get(id))
+                .filter((l): l is Label => l !== undefined);
               const accessories: List.Item.Accessory[] = [];
               if (priority)
                 accessories.push({ tag: { value: priority.label, color: priority.color }, tooltip: priority.tooltip });
@@ -203,12 +212,22 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
                   icon: Icon.Calendar,
                   tooltip: due.tooltip,
                 });
+              if (t.deadline)
+                accessories.push({
+                  text: {
+                    value: deadline?.label ?? t.deadline,
+                    color: t.deadline <= today ? Color.Red : undefined,
+                  },
+                  icon: Icon.Flag,
+                  tooltip: deadline?.tooltip.replace(/^Due/, "Deadline") ?? `Deadline ${t.deadline}`,
+                });
+              for (const l of taskLabels) accessories.push({ tag: { value: l.name, color: l.color || undefined } });
               return (
                 <List.Item
                   key={t.id}
                   title={t.title}
                   subtitle={t.description?.split("\n")[0]}
-                  keywords={[pname ?? "", t.description ?? ""].filter(Boolean)}
+                  keywords={[pname ?? "", t.description ?? "", ...taskLabels.map((l) => l.name)].filter(Boolean)}
                   icon={{
                     source: Icon.Circle,
                     tintColor: priority?.color ?? Color.SecondaryText,
