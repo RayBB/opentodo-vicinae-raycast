@@ -1,9 +1,11 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List, Toast, open, showToast, toastActions } from "./ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Label,
   Project,
   Task,
   completeTask,
+  listLabels,
   listOpenTasks,
   listProjects,
   localNow,
@@ -14,11 +16,15 @@ import {
 
 const PRIORITY_COLOR: Record<number, Color> = { 1: Color.Red, 2: Color.Orange, 3: Color.Blue };
 
+/** "YYYY-MM-DD" as the reader expects it: Today, Tomorrow, or the date itself. */
+function dayName(date: string, today: string): string {
+  const tomorrow = localNow(new Date(Date.now() + 86_400_000)).today;
+  return date === today ? "Today" : date === tomorrow ? "Tomorrow" : date;
+}
+
 function dueLabel(t: Task, today: string): string | undefined {
   if (!t.due?.date) return undefined;
-  const d = t.due.date;
-  const tomorrow = localNow(new Date(Date.now() + 86_400_000)).today;
-  const day = d === today ? "Today" : d === tomorrow ? "Tomorrow" : d;
+  const day = dayName(t.due.date, today);
   return t.due.time ? `${day} ${t.due.time}` : day;
 }
 
@@ -29,6 +35,7 @@ function sortKey(t: Task): string {
 export function TaskList(props: { projectId?: string; projectName?: string }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [labels, setLabels] = useState<Label[]>([]);
   const [filter, setFilter] = useState<string>(props.projectId ?? "all");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -36,9 +43,10 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [t, p] = await Promise.all([listOpenTasks(), listProjects()]);
+      const [t, p, l] = await Promise.all([listOpenTasks(), listProjects(), listLabels()]);
       setTasks(t);
       setProjects(p);
+      setLabels(l);
     } catch (e) {
       await showToast({
         style: Toast.Style.Failure,
@@ -55,6 +63,7 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
   }, [load]);
 
   const projectName = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects]);
+  const labelById = useMemo(() => new Map(labels.map((l) => [l.id, l])), [labels]);
   const { today } = localNow();
 
   const visible = tasks
@@ -181,6 +190,9 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
             {items.map((t) => {
               const pname = t.project_id ? projectName.get(t.project_id) : "Inbox";
               const due = dueLabel(t, today);
+              const taskLabels = (t.labels ?? [])
+                .map((id) => labelById.get(id))
+                .filter((l): l is Label => l !== undefined);
               const accessories: List.Item.Accessory[] = [];
               if (t.recurrence) accessories.push({ icon: Icon.Repeat, tooltip: t.recurrence });
               if (pname && !props.projectId) accessories.push({ tag: pname });
@@ -189,12 +201,22 @@ export function TaskList(props: { projectId?: string; projectName?: string }) {
                   text: { value: due, color: title === "Overdue" ? Color.Red : undefined },
                   icon: Icon.Calendar,
                 });
+              if (t.deadline)
+                accessories.push({
+                  text: {
+                    value: dayName(t.deadline, today),
+                    color: t.deadline <= today ? Color.Red : undefined,
+                  },
+                  icon: Icon.Flag,
+                  tooltip: `Deadline ${t.deadline}`,
+                });
+              for (const l of taskLabels) accessories.push({ tag: { value: l.name, color: l.color || undefined } });
               return (
                 <List.Item
                   key={t.id}
                   title={t.title}
                   subtitle={t.description?.split("\n")[0]}
-                  keywords={[pname ?? "", t.description ?? ""].filter(Boolean)}
+                  keywords={[pname ?? "", t.description ?? "", ...taskLabels.map((l) => l.name)].filter(Boolean)}
                   icon={{
                     source: Icon.Circle,
                     tintColor: PRIORITY_COLOR[t.priority ?? 4] ?? Color.SecondaryText,
