@@ -39,6 +39,14 @@ export interface Project {
   position?: number;
 }
 
+/** A file or link on a task. Links carry `url`; files are served from the web app. */
+export interface Attachment {
+  id: string;
+  name: string;
+  url?: string | null;
+  mime?: string;
+}
+
 export interface Label {
   id: string;
   name: string;
@@ -310,4 +318,10 @@ export async function quickAdd(line: string, parsed?: ParseResult): Promise<Quic
     }
   }
   return { task, skipped };
+}
+
+/** The task's files and links, oldest first. Not part of GET /tasks, so fetched per task. */
+export async function listAttachments(taskId: string): Promise<Attachment[]> {
+  const r = await request<{ attachments?: Attachment[] }>("GET", `/tasks/${encodeURIComponent(taskId)}/attachments`);
+  return r.attachments ?? [];
 }

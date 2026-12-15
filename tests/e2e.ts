@@ -146,6 +146,12 @@ async function main() {
   const att = await raw("GET", `/tasks/${link.task.id}/attachments`);
   check("link attached", JSON.stringify(att.body).includes("example.com"), att);
   check("link removed from title", !link.task.title.includes("http"), link.task.title);
+  const listed = await api.listAttachments(link.task.id);
+  check(
+    "listAttachments returns the link",
+    listed.length === 1 && listed[0].url === "https://example.com/page",
+    listed,
+  );
 
   // Subtask (parent_id) shows in list data.
   const sub = await raw("POST", "/tasks", {

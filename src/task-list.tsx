@@ -13,13 +13,15 @@ import {
   toastActions,
   confirmAlert,
 } from "./ui";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Attachment,
   Label,
   Project,
   Task,
   completeTask,
   getTimeFormat,
+  listAttachments,
   listLabels,
   deleteTask,
   listOpenTasks,
@@ -61,6 +63,15 @@ const PRIORITY_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key:
 const MOVE_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "m" };
 const LABELS_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "l" };
 const DELETE_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "delete" };
+const OPEN_LINK_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "o" };
+
+function linkHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
 
 const DETAILS_KEY = "showTaskDetails";
 const DETAILS_SHORTCUT: Keyboard.Shortcut = { key: "d", modifiers: ["cmd"] };
@@ -87,8 +98,11 @@ function TaskDetail(props: {
   labels: Label[];
   today: string;
   timeFormat: TimeFormat;
+  attachments?: Attachment[];
 }) {
   const { task: t, projectName, labels, today, timeFormat } = props;
+  const links = (props.attachments ?? []).filter((a) => a.url);
+  const files = (props.attachments ?? []).filter((a) => !a.url);
   const due = formatDue(t.due, today, timeFormat);
   const deadline = t.deadline ? formatDue({ date: t.deadline }, today, timeFormat) : undefined;
   const priority = PRIORITY[t.priority ?? 4];
@@ -116,7 +130,7 @@ function TaskDetail(props: {
     <List.Item.Detail
       markdown={[`# ${t.title}`, t.description?.trim()].filter(Boolean).join("\n\n")}
       metadata={
-        rows.length || labels.length ? (
+        rows.length || labels.length || links.length || files.length ? (
           <List.Item.Detail.Metadata>
             {rows.map((row) => (
               <List.Item.Detail.Metadata.Label key={row.title} title={row.title} text={row.text} icon={row.icon} />
@@ -128,6 +142,22 @@ function TaskDetail(props: {
                 ))}
               </List.Item.Detail.Metadata.TagList>
             ) : null}
+            {links.map((a, i) => (
+              <List.Item.Detail.Metadata.Link
+                key={a.id}
+                title={i === 0 ? (links.length > 1 ? "Links" : "Link") : ""}
+                text={linkHost(a.url!)}
+                target={a.url!}
+              />
+            ))}
+            {files.map((a, i) => (
+              <List.Item.Detail.Metadata.Label
+                key={a.id}
+                title={i === 0 ? (files.length > 1 ? "Files" : "File") : ""}
+                text={a.name}
+                icon={Icon.Paperclip}
+              />
+            ))}
           </List.Item.Detail.Metadata>
         ) : undefined
       }
@@ -177,6 +207,17 @@ export function TaskList(props: {
   const [labels, setLabels] = useState<Label[]>(cached?.labels ?? []);
   const [filter, setFilter] = useState<string>(props.projectId ?? "all");
   const [loading, setLoading] = useState(true);
+  // Files and links per task id, fetched when a task is first selected.
+  const [attachments, setAttachments] = useState<Record<string, Attachment[]>>({});
+  const requested = useRef(new Set<string>());
+  const loadAttachments = useCallback((taskId: string | null | undefined) => {
+    if (!taskId || requested.current.has(taskId)) return;
+    requested.current.add(taskId);
+    listAttachments(taskId)
+      .then((list) => setAttachments((prev) => ({ ...prev, [taskId]: list })))
+      // Leave it unrequested so the next selection tries again.
+      .catch(() => requested.current.delete(taskId));
+  }, []);
   const [search, setSearch] = useState("");
   const [showDetails, setShowDetails] = useState(false);
   const { problem, recheck } = useCredential();
@@ -414,6 +455,7 @@ export function TaskList(props: {
     <List
       isLoading={loading}
       isShowingDetail={showDetails}
+      onSelectionChange={loadAttachments}
       navigationTitle={props.projectName ?? (props.subtasksOf ? `Subtasks of “${props.subtasksOf.title}”` : "My Tasks")}
       searchBarPlaceholder={props.subtasksOf ? "Search subtasks" : "Search tasks, or type a new one and press ⌘N"}
       searchText={search}
@@ -481,6 +523,7 @@ export function TaskList(props: {
               return (
                 <List.Item
                   key={t.id}
+                  id={t.id}
                   title={t.title}
                   subtitle={showDetails ? undefined : parent ? `↳ ${parent}` : plainFirstLine(t.description)}
                   keywords={[pname ?? "", t.description ?? "", parent ?? "", ...taskLabels.map((l) => l.name)].filter(
@@ -499,6 +542,7 @@ export function TaskList(props: {
                         labels={taskLabels}
                         today={today}
                         timeFormat={timeFormat}
+                        attachments={attachments[t.id]}
                       />
                     ) : undefined
                   }
@@ -506,11 +550,22 @@ export function TaskList(props: {
                     <ActionPanel>
                       <Action title="Complete Task" icon={Icon.CheckCircle} onAction={() => complete(t)} />
                       <Action
+                        // Second in the panel: ⇧↵ in Vicinae, ⌘↵ in Raycast.
                         title="Open Task in OpenTodo"
                         icon={Icon.Globe}
-                        shortcut={Keyboard.Shortcut.Common.Open}
                         onAction={() => open(taskUrl(t.id))}
                       />
+                      {(attachments[t.id] ?? [])
+                        .filter((a) => a.url)
+                        .map((a, i) => (
+                          <Action.OpenInBrowser
+                            key={a.id}
+                            title={`Open ${linkHost(a.url!)}`}
+                            icon={Icon.Link}
+                            url={a.url!}
+                            shortcut={i === 0 ? OPEN_LINK_SHORTCUT : undefined}
+                          />
+                        ))}
                       {detailsAction}
                       {(subtasks.get(t.id)?.length ?? 0) > 0 ? (
                         <Action.Push title="Show Subtasks" icon={Icon.Tree} target={<TaskList subtasksOf={t} />} />

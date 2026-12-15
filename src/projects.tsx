@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, Keyboard, List, Toast, open, showToast } from "./ui";
+import { Action, ActionPanel, Icon, List, Toast, open, showToast } from "./ui";
 import { useEffect, useState } from "react";
 import { Project, Task, listOpenTasks, listProjects, projectUrl, serverUrl } from "./api";
 import { readCache, writeCache } from "./cache";
@@ -61,19 +61,14 @@ export default function Command() {
                 />
                 {id ? (
                   <Action
+                    // Second in the panel: ⇧↵ in Vicinae, ⌘↵ in Raycast.
                     title="Open Project in OpenTodo"
                     icon={Icon.Globe}
-                    shortcut={Keyboard.Shortcut.Common.Open}
                     onAction={() => open(projectUrl(id))}
                   />
                 ) : (
                   // The Inbox has no page of its own; the home page lists it.
-                  <Action
-                    title="Open OpenTodo"
-                    icon={Icon.Globe}
-                    shortcut={Keyboard.Shortcut.Common.Open}
-                    onAction={() => open(serverUrl())}
-                  />
+                  <Action title="Open OpenTodo" icon={Icon.Globe} onAction={() => open(serverUrl())} />
                 )}
               </ActionPanel>
             }

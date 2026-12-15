@@ -13,6 +13,7 @@ import {
   quickAdd,
 } from "./api";
 import { formatDue } from "./dates";
+import { readCache } from "./cache";
 import { CredentialEmptyView, ReadOnlyNotice, fatalProblem, useCredential } from "./credential";
 
 const KIND: Record<string, { label: string; icon: Icon }> = {
@@ -171,12 +172,13 @@ export default function Command(props: LaunchProps) {
   // as fallback text. Start with it so the preview shows right away.
   const [text, setText] = useState(props.fallbackText ?? "");
   const [parsed, setParsed] = useState<{ line: string; result: ParseResult } | null>(null);
-  const [parsing, setParsing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<Task[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [labels, setLabels] = useState<Label[]>([]);
-  const [loadingNames, setLoadingNames] = useState(true);
+  // Names saved by My Tasks let `#` and `@` suggest at once; the fetch below refreshes them.
+  const [cached] = useState(readCache);
+  const [projects, setProjects] = useState<Project[]>(cached?.projects ?? []);
+  const [labels, setLabels] = useState<Label[]>(cached?.labels ?? []);
+  const [loadingNames, setLoadingNames] = useState(!cached);
   const latest = useRef("");
   const { problem, recheck } = useCredential();
   const fatal = fatalProblem(problem);
@@ -200,10 +202,8 @@ export default function Command(props: LaunchProps) {
     latest.current = line;
     if (fatal || !line) {
       setParsed(null);
-      setParsing(false);
       return;
     }
-    setParsing(true);
     const timer = setTimeout(async () => {
       try {
         const result = await parseQuickAdd(line);
@@ -213,8 +213,6 @@ export default function Command(props: LaunchProps) {
       } catch (e) {
         if (latest.current !== line) return;
         setError(e instanceof Error ? e.message : String(e));
-      } finally {
-        if (latest.current === line) setParsing(false);
       }
     }, 300);
     return () => clearTimeout(timer);
@@ -283,7 +281,8 @@ export default function Command(props: LaunchProps) {
       searchText={text}
       onSearchTextChange={setText}
       filtering={false}
-      isLoading={parsing || loadingNames}
+      // Not while parsing: the preview below already updates, and a bar running on every pause is noise.
+      isLoading={loadingNames}
       navigationTitle="Quick Add Task"
       searchBarPlaceholder="Eat at 5pm #home @errands p2 every friday"
     >
