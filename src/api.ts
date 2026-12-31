@@ -238,8 +238,11 @@ export interface TaskPatch {
   recurrence?: string | null;
 }
 
+// OpenTodo adds the account's default reminder only when the client asks for it.
+const DEFAULT_REMINDER = "?default_reminder=true";
+
 export function updateTask(id: string, patch: TaskPatch): Promise<Task> {
-  return request<Task>("PATCH", `/tasks/${encodeURIComponent(id)}`, patch);
+  return request<Task>("PATCH", `/tasks/${encodeURIComponent(id)}${patch.due ? DEFAULT_REMINDER : ""}`, patch);
 }
 
 /** Change only the due date, keeping the time and zone the due already has. */
@@ -277,6 +280,20 @@ const PASSTHROUGH = [
   "recurrence",
 ];
 
+/** A reminder as the parser reads it: minutes from the due time, or a local date and time. */
+interface ParsedReminder {
+  kind: string;
+  offset_minutes?: number;
+  date?: string;
+  time?: string;
+}
+
+function createReminder(taskId: string, { date, time, ...reminder }: ParsedReminder): Promise<unknown> {
+  // POST /reminders wants the instant; without a zone, Date reads the string as local time.
+  const at = reminder.kind === "absolute" ? { fire_at: new Date(`${date}T${time}`).getTime() } : {};
+  return request("POST", "/reminders", { ...reminder, ...at, task_id: taskId });
+}
+
 export interface QuickAddOutcome {
   task: Task;
   skipped: string[];
@@ -304,10 +321,20 @@ export async function quickAdd(line: string, parsed?: ParseResult): Promise<Quic
     }
   }
   if (labelIds.length) body.labels = labelIds;
-  if (Array.isArray(f.reminders) && f.reminders.length) skipped.push("reminder");
   if (f.spent_minutes) skipped.push("time spent");
 
-  const task = await request<Task>("POST", "/tasks", body, { "Idempotency-Key": crypto.randomUUID() });
+  // A reminder typed in the line replaces the default one.
+  const reminders = (f.reminders as ParsedReminder[] | undefined) ?? [];
+  const query = body.due && !reminders.length ? DEFAULT_REMINDER : "";
+  const task = await request<Task>("POST", `/tasks${query}`, body, { "Idempotency-Key": crypto.randomUUID() });
+
+  for (const reminder of reminders) {
+    try {
+      await createReminder(task.id, reminder);
+    } catch {
+      skipped.push("reminder");
+    }
+  }
 
   const links = (f.links as string[] | undefined) ?? [];
   for (const url of links) {
