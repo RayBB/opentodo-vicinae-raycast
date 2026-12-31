@@ -40,7 +40,7 @@ Pay rent deadline jan 1
 - `#project`, `@label`, `p1` to `p4` for priority, `+30m` for an estimate
 - put text in double quotes to keep it out of the parser: `"Meet at 5" notes`
 
-A `#name` that matches none of your projects stays in the title. Labels that don't exist yet are created. Reminders and time spent are not set by the extension; the confirmation says so when a line contains them.
+A `#name` that matches none of your projects stays in the title. Labels that don't exist yet are created. A task with a due date gets your default reminder unless the line has its own, such as `remind me 30 min before`. Time spent is not set by the extension; the confirmation says so when a line contains it.
 
 ## Requirements
 

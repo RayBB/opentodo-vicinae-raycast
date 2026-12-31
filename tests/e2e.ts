@@ -153,6 +153,46 @@ async function main() {
     listed,
   );
 
+  // Reminders: the account's default one on a due date, or the ones typed in the line.
+  const remindersOf = async (id: string) =>
+    ((await raw("GET", "/reminders")).body?.reminders ?? []).filter(
+      (r: { task_id: string; deleted_at?: number | null }) => r.task_id === id && !r.deleted_at,
+    );
+  const add = async (rest: string) => {
+    const r = await api.quickAdd(`Claude remind ${suffix} ${rest} #ClaudeTest${suffix}`);
+    created.tasks.push(r.task.id);
+    return r;
+  };
+  const timed = await add("tomorrow 2pm");
+  let rem = await remindersOf(timed.task.id);
+  check("quickAdd with a due time gets the default reminder", rem.length === 1, rem);
+  await api.rescheduleTask(timed.task, api.localNow(new Date(Date.now() + 2 * 86400000)).today);
+  const moved = await remindersOf(timed.task.id);
+  check(
+    "reschedule keeps one reminder and moves it a day",
+    moved.length === 1 && moved[0].fire_at - rem[0]?.fire_at === 86400000,
+    { rem, moved },
+  );
+  const undated = await add("");
+  check("no due date, no reminder", (await remindersOf(undated.task.id)).length === 0);
+  await api.updateTask(undated.task.id, { due: { date: tomorrow, time: "14:00" } });
+  rem = await remindersOf(undated.task.id);
+  check("giving a task a due date adds the default reminder", rem.length === 1, rem);
+  const before30 = await add("tomorrow 2pm remind me 30 min before");
+  rem = await remindersOf(before30.task.id);
+  check(
+    "typed relative reminder replaces the default",
+    rem.length === 1 && rem[0].offset_minutes === -30 && before30.skipped.length === 0,
+    { rem, skipped: before30.skipped },
+  );
+  const absolute = await add("remind me tomorrow at 9");
+  rem = await remindersOf(absolute.task.id);
+  check(
+    "typed absolute reminder fires at local 9:00",
+    rem.length === 1 && rem[0].fire_at === new Date(`${tomorrow}T09:00`).getTime(),
+    rem,
+  );
+
   // Subtask (parent_id) shows in list data.
   const sub = await raw("POST", "/tasks", {
     title: `Claude sub ${suffix}`,

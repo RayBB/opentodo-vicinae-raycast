@@ -120,7 +120,7 @@ Pay rent deadline jan 1
 - A link such as `https://…` is attached to the task
 - Put text in double quotes to keep it out of the parser: `"Meet at 5" notes`
 
-A `#name` that matches none of your projects stays in the title. Reminders and time spent aren't set by the extension; the confirmation says so when a line contains them.
+A `#name` that matches none of your projects stays in the title. A task with a due date gets your default reminder unless the line has its own, such as `remind me 30 min before`. Time spent isn't set by the extension; the confirmation says so when a line contains it.
 
 ## Add from the main search
 
